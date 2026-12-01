@@ -1118,6 +1118,7 @@ function parseSetlist(text,artistFirst){
     const m=l.match(/^(.{2,}?)\s+[-–—]\s+(.{2,})$/)||l.match(/^(.{2,}?)\s*[–—]\s*(.{2,})$/);
     if(!m)continue;
     const a=m[1].trim(), b=m[2].trim();
+    if(!/[\p{L}\p{N}]/u.test(a)||!/[\p{L}\p{N}]/u.test(b))continue; // divider lines like ———
     out.push(artistFirst?{artist:a,title:b}:{title:a,artist:b});
   }
   return out;
