@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -25,6 +25,7 @@ header { position: relative; padding: 2.5rem 2rem 1.5rem; border-bottom: 1px sol
 .vinyl-bg::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: var(--gold); opacity: 0.12; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .header-content { position: relative; z-index: 1; }
+.btn-lang { position: absolute; top: 0; right: 0; }
 .eyebrow { font-size: 0.6rem; letter-spacing: 0.25em; color: var(--gold); text-transform: uppercase; margin-bottom: 0.4rem; }
 h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.5rem,7vw,5rem); line-height: 0.9; color: var(--cream); }
 h1 span { color: var(--gold); }
@@ -220,13 +221,13 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 <div class="modal-overlay hidden" id="modal-discogs">
   <div class="modal">
     <h3>Discogs Consumer Key</h3>
-    <p>Crie em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a> → <strong>Create Application</strong>.<br>
-    Cole a <strong>Consumer Key</strong> abaixo. Opcional: sem ela o Discogs permite 25 chamadas por minuto; com ela, 60. Buscas longas ficam mais rápidas.</p>
+    <p data-t>Create one at <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a> → <strong>Create Application</strong>.<br>
+    Paste the <strong>Consumer Key</strong> below. Optional: without it Discogs allows 25 calls a minute; with it, 60. Long searches get faster.</p>
     <label class="field-label">Consumer Key</label>
     <input type="text" id="modal-discogs-key" placeholder="abcdefghijklmnopqrst">
     <div class="modal-btns">
-      <button class="btn-small" onclick="closeModal('modal-discogs')">Cancelar</button>
-      <button class="btn-small" onclick="saveDiscogsKey()">Salvar</button>
+      <button class="btn-small" onclick="closeModal('modal-discogs')" data-t>Cancel</button>
+      <button class="btn-small" onclick="saveDiscogsKey()" data-t>Save</button>
     </div>
   </div>
 </div>
@@ -236,7 +237,8 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
   <div class="header-content">
     <p class="eyebrow">◆ Playlist-to-Album Finder</p>
     <h1>Crate <span>Digger</span></h1>
-    <p class="subtitle">Os melhores álbuns para sua playlist</p>
+    <button class="btn-small btn-lang" id="btn-lang" onclick="toggleLang()" aria-label="Language / Idioma">PT</button>
+    <p class="subtitle" data-t>Top Albums for Your Playlist</p>
   </div>
 </header>
 
@@ -247,7 +249,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
     <div>
       <div class="panel">
 
-        <div class="panel-title">▸ Contas</div>
+        <div class="panel-title" data-t>▸ Accounts</div>
         <div class="auth-grid">
           <button class="btn-auth btn-auth-discogs" id="btn-discogs-auth" onclick="openModal('modal-discogs')">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
@@ -255,11 +257,11 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
           </button>
         </div>
         <div class="auth-status">
-          <span class="auth-pill"><span class="auth-dot" id="dc-dot"></span><span id="dc-status-text">Discogs: sem key (opcional)</span></span>
+          <span class="auth-pill"><span class="auth-dot" id="dc-dot"></span><span id="dc-status-text">Discogs: no key (optional)</span></span>
         </div>
 
         <div class="spotify-section open" id="spotify-section">
-          <label class="field-label">Link da Playlist</label>
+          <label class="field-label" data-t>Playlist Link</label>
           <div class="sp-row">
             <input type="text" id="sp-url" placeholder="https://open.spotify.com/playlist/…">
             <button class="btn-green" id="btn-load-sp" onclick="loadSpotifyPlaylist()">OK</button>
@@ -268,21 +270,21 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
         </div>
 
         <hr class="div">
-        <div class="panel-title">▸ Importar do YouTube</div>
+        <div class="panel-title" data-t>▸ Import from YouTube</div>
         <div class="sp-row">
           <input type="text" id="yt-url" placeholder="https://youtube.com/watch?v=…">
           <button class="btn-green" id="btn-load-yt" onclick="loadYouTube()">OK</button>
         </div>
         <div style="display:flex;gap:0.4rem;margin-top:0.4rem;align-items:center">
           <select id="yt-order" style="flex:1;font-size:0.62rem">
-            <option value="artist">Formato: Artista - Título</option>
-            <option value="title">Formato: Título - Artista</option>
+            <option value="artist" data-t>Format: Artist - Title</option>
+            <option value="title" data-t>Format: Title - Artist</option>
           </select>
         </div>
-        <div class="api-note" id="yt-status">Lê a descrição e os comentários do vídeo e extrai linhas “Artista - Título”.</div>
+        <div class="api-note" id="yt-status" data-t>Reads the video description and comments and picks out “Artist - Title” lines.</div>
 
         <hr class="div">
-        <div class="panel-title">▸ Importar Arquivo</div>
+        <div class="panel-title" data-t>▸ Import File</div>
         <div class="import-row">
           <button class="btn-import" onclick="document.getElementById('file-txt').click()">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -295,28 +297,28 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
         </div>
         <input type="file" id="file-txt" accept=".txt,.doc,.docx" style="display:none" onchange="handleTextFile(this)">
         <input type="file" id="file-xls" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelFile(this)">
-        <div class="drop-zone" id="drop-zone">Arraste aqui · .txt · .docx · .xlsx · .csv</div>
+        <div class="drop-zone" id="drop-zone" data-t>Drop here · .txt · .docx · .xlsx · .csv</div>
 
         <hr class="div">
-        <div class="panel-title">▸ Lista de Músicas</div>
-        <div class="track-count" id="track-count">0 músicas</div>
+        <div class="panel-title" data-t>▸ Track List</div>
+        <div class="track-count" id="track-count">0 tracks</div>
         <div class="track-list" id="track-list"></div>
-        <button class="btn-add" onclick="addTrack();renderTracks()">+ Adicionar</button>
+        <button class="btn-add" onclick="addTrack();renderTracks()" data-t>+ Add</button>
 
         <hr class="div">
-        <div class="panel-title">▸ Criar Playlist no Spotify</div>
-        <input type="text" id="pl-name" placeholder="Nome da playlist" value="Crate Digger">
+        <div class="panel-title" data-t>▸ Create Spotify Playlist</div>
+        <input type="text" id="pl-name" placeholder="Playlist name" data-t-ph value="Crate Digger">
         <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
-          <button class="btn-green" id="btn-export" onclick="exportToSpotify()" style="flex:1">♫ Criar playlist</button>
+          <button class="btn-green" id="btn-export" onclick="exportToSpotify()" style="flex:1" data-t>♫ Create playlist</button>
           <button class="btn-small" id="btn-export-cancel" onclick="_expCancel=true" style="display:none;color:var(--red);border-color:var(--red)">✕</button>
         </div>
-        <div class="api-note" id="exp-status">Abre o login do Spotify numa janela; a playlist é criada na sua conta.</div>
+        <div class="api-note" id="exp-status" data-t>Opens the Spotify login in a window; the playlist is created in your account.</div>
         <hr class="div">
 
-        <div class="panel-title">▸ Pesos</div>
+        <div class="panel-title" data-t>▸ Weights</div>
         <div class="weights">
           <div class="weight-row">
-            <div class="dot dot-exact"></div><span class="weight-label">Exata</span>
+            <div class="dot dot-exact"></div><span class="weight-label" data-t>Exact</span>
             <input type="range" id="w-exact" min="1" max="10" value="10" oninput="document.getElementById('wv-exact').textContent=this.value">
             <span class="weight-val" id="wv-exact">10</span>
           </div>
@@ -326,21 +328,21 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
             <span class="weight-val" id="wv-cover">5</span>
           </div>
           <div class="weight-row">
-            <div class="dot dot-partial"></div><span class="weight-label">Parcial</span>
+            <div class="dot dot-partial"></div><span class="weight-label" data-t>Partial</span>
             <input type="range" id="w-partial" min="1" max="10" value="3" oninput="document.getElementById('wv-partial').textContent=this.value">
             <span class="weight-val" id="wv-partial">3</span>
           </div>
         </div>
 
-        <button class="btn-search" id="btn-search" onclick="runSearch(false)">⌕ Buscar</button>
-        <button class="btn-covers" id="btn-covers" onclick="runSearch(true)">⊕ Incluir Covers e Parciais</button>
+        <button class="btn-search" id="btn-search" onclick="runSearch(false)" data-t>⌕ Search</button>
+        <button class="btn-covers" id="btn-covers" onclick="runSearch(true)" data-t>⊕ Include Covers and Partials</button>
         <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
-          <button class="btn-small" id="btn-pause" onclick="setPaused(!_searchPaused)" style="display:none;flex:1">⏸ Pausar</button>
-          <button class="btn-small" id="btn-abort" onclick="abortSearch()" style="display:none;color:var(--red);border-color:var(--red);flex:1">✕ Parar</button>
+          <button class="btn-small" id="btn-pause" onclick="setPaused(!_searchPaused)" style="display:none;flex:1">⏸ Pause</button>
+          <button class="btn-small" id="btn-abort" onclick="abortSearch()" style="display:none;color:var(--red);border-color:var(--red);flex:1" data-t>✕ Stop</button>
         </div>
-        <div class="api-note">
-          Funciona sem chave. Uma Consumer Key do Discogs (opcional) deixa buscas longas ~2× mais rápidas.<br>
-          Gratuita em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a>
+        <div class="api-note" data-t>
+          Works without a key. An optional Discogs Consumer Key makes long searches ~2× faster.<br>
+          Free at <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a>
         </div>
 
       </div>
@@ -348,9 +350,9 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 
     <!-- ══ RESULTS ══ -->
     <div class="panel">
-      <div class="panel-title">▸ Resultados</div>
+      <div class="panel-title" data-t>▸ Results</div>
       <div id="results-content">
-        <div class="status-msg">◈ Insira músicas e clique em buscar</div>
+        <div class="status-msg" data-t>◈ Add tracks and search</div>
       </div>
     </div>
 
@@ -360,12 +362,12 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
         <div class="debug-head">
           <span class="debug-head-title">▸ API Log</span>
           <div class="debug-actions">
-            <button class="debug-btn" onclick="dbClear()">limpar</button>
-            <button class="debug-btn" onclick="dbCopy()">copiar</button>
+            <button class="debug-btn" onclick="dbClear()">clear</button>
+            <button class="debug-btn" onclick="dbCopy()">copy</button>
           </div>
         </div>
         <div class="debug-log" id="debug-log">
-          <div class="dl info">Aguardando busca…</div>
+          <div class="dl info">Waiting for a search…</div>
         </div>
       </div>
     </div>
@@ -398,13 +400,36 @@ function dbUrl(url) {
 function dbSep() { dbLog('────────────────────────', 'sep'); }
 function dbClear() {
   const el = document.getElementById('debug-log');
-  if (el) { el.innerHTML = ''; dbLog('Log limpo.', 'info'); }
+  if (el) { el.innerHTML = ''; dbLog('Log cleared.', 'info'); }
 }
 function dbCopy() {
   const el = document.getElementById('debug-log');
   if (!el) return;
   const text = [...el.querySelectorAll('.dl')].map(d => d.textContent).join('\n');
-  navigator.clipboard.writeText(text).then(() => toast('Log copiado!', 'success'));
+  navigator.clipboard.writeText(text).then(() => toast(t('Log copied!'), 'success'));
+}
+
+// ── I18N ──────────────────────────────────────────
+// English in the code; Portuguese for pt-* browsers or the EN/PT toggle.
+// Static text carries data-t (its English innerHTML is the key); the debug log stays in English.
+const PT = {"Create one at <a href=\"https://www.discogs.com/settings/developers\" target=\"_blank\">discogs.com/settings/developers</a> → <strong>Create Application</strong>.<br> Paste the <strong>Consumer Key</strong> below. Optional: without it Discogs allows 25 calls a minute; with it, 60. Long searches get faster.": "Crie em <a href=\"https://www.discogs.com/settings/developers\" target=\"_blank\">discogs.com/settings/developers</a> → <strong>Create Application</strong>.<br> Cole a <strong>Consumer Key</strong> abaixo. Opcional: sem ela o Discogs permite 25 chamadas por minuto; com ela, 60. Buscas longas ficam mais rápidas.", "Cancel": "Cancelar", "Save": "Salvar", "Top Albums for Your Playlist": "Os melhores álbuns para sua playlist", "▸ Accounts": "▸ Contas", "▸ Import from YouTube": "▸ Importar do YouTube", "▸ Import File": "▸ Importar Arquivo", "▸ Track List": "▸ Lista de Músicas", "▸ Create Spotify Playlist": "▸ Criar Playlist no Spotify", "▸ Weights": "▸ Pesos", "▸ Results": "▸ Resultados", "Playlist Link": "Link da Playlist", "Format: Artist - Title": "Formato: Artista - Título", "Format: Title - Artist": "Formato: Título - Artista", "Reads the video description and comments and picks out “Artist - Title” lines.": "Lê a descrição e os comentários do vídeo e extrai linhas “Artista - Título”.", "Drop here · .txt · .docx · .xlsx · .csv": "Arraste aqui · .txt · .docx · .xlsx · .csv", "+ Add": "+ Adicionar", "Playlist name": "Nome da playlist", "♫ Create playlist": "♫ Criar playlist", "Opens the Spotify login in a window; the playlist is created in your account.": "Abre o login do Spotify numa janela; a playlist é criada na sua conta.", "Exact": "Exata", "Partial": "Parcial", "⌕ Search": "⌕ Buscar", "⊕ Include Covers and Partials": "⊕ Incluir Covers e Parciais", "✕ Stop": "✕ Parar", "Works without a key. An optional Discogs Consumer Key makes long searches ~2× faster.<br> Free at <a href=\"https://www.discogs.com/settings/developers\" target=\"_blank\">discogs.com/settings/developers</a>": "Funciona sem chave. Uma Consumer Key do Discogs (opcional) deixa buscas longas ~2× mais rápidas.<br> Gratuita em <a href=\"https://www.discogs.com/settings/developers\" target=\"_blank\">discogs.com/settings/developers</a>", "◈ Add tracks and search": "◈ Insira músicas e clique em buscar", "before batch {n}": "antes do lote {n}", "before release batch {n}": "antes do lote {n} de releases", "start of step 2": "início do Passo 2", "Log copied!": "Log copiado!", "⏱ Waiting {s}s — {label}": "⏱ Aguardando {s}s — {label}", "1 track": "1 música", "{n} tracks": "{n} músicas", "Title": "Título", "Artist": "Artista", "▶ Resume": "▶ Continuar", "⏸ Pause": "⏸ Pausar", "⏸ Paused — {label}": "⏸ Pausado — {label}", "Rate limit — waiting {s}s…": "Rate limit — aguardando {s}s…", "Add at least one track": "Adicione ao menos uma música", "Starting…": "Iniciando…", "No candidates found.": "Nenhum candidato encontrado.", "Grouping results…": "Agrupando resultados…", "Error": "Erro", "Search stopped.": "Busca interrompida.", "Click Search to start over.": "Clique em Buscar para recomeçar.", "No album found with the tracks in the list.": "Nenhum álbum encontrado com as músicas da lista.", "Try \"Include Covers and Partials\" or check the titles.": "Tente clicar em \"Incluir Covers e Parciais\" ou verifique os títulos.", "{a} album(s) · {n} track(s) in the list": "{a} álbum(ns) · {n} música(s) na lista", "{n} other pressing(s) / edition(s)": "{n} outra(s) prensagem(ns) / edição(ões)", "View on Discogs ↗": "Ver no Discogs ↗", "{u}/{n} tracks ({p}%)": "{u}/{n} músicas ({p}%)", "Tracks found": "Músicas encontradas", "Unsupported format": "Formato não suportado", "Could not read the .docx": "Erro ao ler o .docx", "Empty spreadsheet": "Planilha vazia", "No tracks in the spreadsheet": "Nenhuma faixa na planilha", "Spreadsheet error": "Erro na planilha", "No tracks in the file": "Nenhuma faixa no arquivo", "{n} track(s) from \"{src}\".\nREPLACE the list? (Cancel = add to it)": "{n} faixa(s) de \"{src}\".\nSUBSTITUIR a lista? (Cancelar = adicionar)", "✓ {n} track(s) imported from \"{src}\"": "✓ {n} faixa(s) importadas de \"{src}\"", "Discogs: key saved ✓": "Discogs: key salva ✓", "Discogs: no key (optional)": "Discogs: sem key (opcional)", "Paste the Consumer Key": "Cole a Consumer Key", "✓ Discogs key saved!": "✓ Discogs Key salva!", "Invalid YouTube link": "Link do YouTube inválido", "Reading description and comments…": "Lendo descrição e comentários…", "description": "descrição", "comment by {a}": "comentário de {a}", "No list found in the description or comments. Paste the text into a .txt and import it.": "Nenhuma lista encontrada (descrição ou comentários). Cole o texto manualmente num .txt e importe.", "No setlist found in this video": "Nenhum setlist encontrado nesse vídeo", "Source: {src} — {n} tracks": "Fonte: {src} — {n} faixas", "Spotify login only works on the website, not from the file": "Login do Spotify só funciona pelo site, não abrindo o arquivo", "Allow pop-ups to log in to Spotify": "Permita pop-ups para entrar no Spotify", "Spotify login failed": "Login Spotify falhou", "Spotify: rate limit (429) persists": "Spotify: limite de requisições (429) persistente", "Spotify session expired — click again": "Sessão Spotify expirada — clique novamente", "Empty list": "Lista vazia", "Cancelled": "Cancelado", "Searching {i}/{n}: {title}": "Buscando {i}/{n}: {title}", "No tracks found on Spotify": "Nenhuma faixa encontrada no Spotify", "Creating playlist…": "Criando playlist…", "Create playlist": "Criar playlist", "(Is your account registered in the app?)": "(sua conta está cadastrada no app?)", "Adding tracks {a}/{n}…": "Adicionando faixas {a}/{n}…", "Add tracks": "Adicionar faixas", "{a}/{n} tracks": "{a}/{n} faixas", "open playlist": "abrir playlist", "Not found ({n})": "Não encontradas ({n})", "✓ Playlist created ({n} tracks)": "✓ Playlist criada ({n} faixas)", "Invalid link": "Link inválido", "Paste the playlist link": "Cole o link da playlist", "Empty playlist": "Playlist vazia", "by {o}": "por {o}", "Playlist not found (private or made by Spotify)": "Playlist não encontrada (privada ou do próprio Spotify)", "Video not found": "Vídeo não encontrado"};
+const LANG = localStorage.getItem('lang') || (navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en');
+function t(s, vars = {}) {
+  let r = (LANG === 'pt' && PT[s]) || s;
+  for (const k in vars) r = r.split('{' + k + '}').join(vars[k]);
+  return r;
+}
+function applyLang() {
+  document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = t(el.innerHTML.replace(/\s+/g, ' ').trim()); });
+  document.querySelectorAll('[data-t-ph]').forEach(el => { el.placeholder = t(el.placeholder); });
+  document.getElementById('btn-lang').textContent = LANG === 'pt' ? 'EN' : 'PT';
+}
+// Reload in the other language; the track list survives the reload.
+function toggleLang() {
+  localStorage.setItem('lang', LANG === 'pt' ? 'en' : 'pt');
+  sessionStorage.setItem('tracks', JSON.stringify(tracks));
+  location.reload();
 }
 
 // ── STATE ─────────────────────────────────────────
@@ -416,9 +441,15 @@ let tracks = [];
 
 // ── INIT ──────────────────────────────────────────
 function init() {
-  addTrack('Cry Little Sister','Gerard McMann');
-  addTrack('People Are Strange','Echo & The Bunnymen');
-  addTrack('Good Times','INXS');
+  applyLang();
+  const saved = JSON.parse(sessionStorage.getItem('tracks') || 'null');
+  sessionStorage.removeItem('tracks');
+  if (saved) saved.forEach(x => addTrack(x.title, x.artist));
+  else {
+    addTrack('Cry Little Sister','Gerard McMann');
+    addTrack('People Are Strange','Echo & The Bunnymen');
+    addTrack('Good Times','INXS');
+  }
   renderTracks();
   initDrop();
   updateAuthUI();
@@ -427,22 +458,22 @@ function init() {
 
 // ── TRACKS ────────────────────────────────────────
 function addTrack(title='',artist='') { tracks.push({id:Date.now()+Math.random(),title,artist}); }
-function removeTrack(id) { tracks=tracks.filter(t=>t.id!==id); renderTracks(); }
+function removeTrack(id) { tracks=tracks.filter(x=>x.id!==id); renderTracks(); }
 function renderTracks() {
   const list=document.getElementById('track-list');
   const _tc=document.getElementById('track-count');
-  _tc.textContent=tracks.length+' música'+(tracks.length!==1?'s':'');
+  _tc.textContent=tracks.length===1?t('1 track'):t('{n} tracks',{n:tracks.length});
   _tc.style.color='var(--muted)';
   list.innerHTML='';
-  tracks.forEach(t=>{
+  tracks.forEach(tr=>{
     const row=document.createElement('div'); row.className='track-row';
-    row.innerHTML=`<input type="text" placeholder="Título" value="${esc(t.title)}" data-id="${t.id}" data-field="title">
-      <input type="text" placeholder="Artista" value="${esc(t.artist)}" data-id="${t.id}" data-field="artist">
-      <button class="btn-remove" data-id="${t.id}">×</button>`;
+    row.innerHTML=`<input type="text" placeholder="${t('Title')}" value="${esc(tr.title)}" data-id="${tr.id}" data-field="title">
+      <input type="text" placeholder="${t('Artist')}" value="${esc(tr.artist)}" data-id="${tr.id}" data-field="artist">
+      <button class="btn-remove" data-id="${tr.id}">×</button>`;
     list.appendChild(row);
   });
   list.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',e=>{
-    const t=tracks.find(x=>x.id==e.target.dataset.id); if(t) t[e.target.dataset.field]=e.target.value;
+    const tr=tracks.find(x=>x.id==e.target.dataset.id); if(tr) tr[e.target.dataset.field]=e.target.value;
   }));
   list.querySelectorAll('.btn-remove').forEach(btn=>btn.onclick=()=>removeTrack(parseFloat(btn.dataset.id)));
 }
@@ -506,12 +537,12 @@ const BATCH_PAUSE_S = 15;     // seconds to pause between batches
 function setPaused(v) {
   _searchPaused = v;
   const btn = document.getElementById('btn-pause');
-  if (btn) btn.textContent = v ? '▶ Continuar' : '⏸ Pausar';
+  if (btn) btn.textContent = v ? t('▶ Resume') : t('⏸ Pause');
 }
 
 async function waitIfPaused(label='') {
   while (_searchPaused && !_searchAborted) {
-    if(label) setProgress(-1, `⏸ Pausado — ${label}`);
+    if(label) setProgress(-1, t('⏸ Paused — {label}',{label}));
     await sleep(500);
   }
 }
@@ -537,8 +568,8 @@ async function discogsCall(path) {
       if (res.status === 429) {
         // Hard rate limit — wait 30s with countdown
         for (let s = 30; s > 0; s -= 5) {
-          dbLog(`⚠ Rate limit (429) — aguardando ${s}s…`, 'warn');
-          setProgress(-1, `Rate limit — aguardando ${s}s…`);
+          dbLog(`⚠ Rate limit (429) — waiting ${s}s…`, 'warn');
+          setProgress(-1, t('Rate limit — waiting {s}s…',{s}));
           await sleep(5000);
         }
         attempts++;
@@ -546,7 +577,7 @@ async function discogsCall(path) {
       }
 
       if (res.status === 503 || res.status === 504) {
-        dbLog(`⚠ Servidor indisponível (${res.status}) — tentando novamente em 10s`, 'warn');
+        dbLog(`⚠ Server unavailable (${res.status}) — retrying in 10s`, 'warn');
         await sleep(10000);
         attempts++;
         continue;
@@ -564,8 +595,8 @@ async function discogsCall(path) {
       if (e.message === 'ABORTED') throw e;
       if (e.message.includes('fetch') || e.message.includes('network') || e.message.toLowerCase().includes('failed')) {
         _errorCount++;
-        dbLog(`✗ Erro de rede (${_errorCount}/${MAX_ERRORS}): ${e.message}`, 'error');
-        if (_errorCount >= MAX_ERRORS) throw new Error(`ABORT: ${MAX_ERRORS} erros consecutivos`);
+        dbLog(`✗ Network error (${_errorCount}/${MAX_ERRORS}): ${e.message}`, 'error');
+        if (_errorCount >= MAX_ERRORS) throw new Error(`ABORT: ${MAX_ERRORS} errors in a row`);
         await sleep(8000);
         attempts++;
         continue;
@@ -573,7 +604,7 @@ async function discogsCall(path) {
       throw e;
     }
   }
-  throw new Error('Máximo de tentativas atingido: ' + path);
+  throw new Error('Max retries reached: ' + path);
 }
 
 // ── Batch pause countdown ─────────────────────────────────────
@@ -581,8 +612,8 @@ async function batchPause(label) {
   for (let s = BATCH_PAUSE_S; s > 0; s--) {
     if (_searchAborted) return;
     await waitIfPaused(label);
-    dbLog(`⏱ Pausa entre lotes: ${s}s (${label})`, 'warn');
-    setProgress(-1, `⏱ Aguardando ${s}s — ${label}`);
+    dbLog(`⏱ Pause between batches: ${s}s (${label})`, 'warn');
+    setProgress(-1, t('⏱ Waiting {s}s — {label}',{s,label}));
     await sleep(1000);
   }
 }
@@ -597,8 +628,8 @@ const stripAccents = s => (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,''
 // ══════════════════════════════════════════════════════════════
 async function step1_findCandidates(validTracks) {
   dbSep();
-  dbLog('PASSO 1 — Coletando candidatos', 'info');
-  dbLog(`${validTracks.length} faixa(s) · lotes de ${BATCH_SIZE_S1}`, 'info');
+  dbLog('STEP 1 — Collecting candidates', 'info');
+  dbLog(`${validTracks.length} track(s) · batches of ${BATCH_SIZE_S1}`, 'info');
   dbSep();
 
   const hitMap = new Map();
@@ -618,7 +649,7 @@ async function step1_findCandidates(validTracks) {
       const d = await discogsCall(`/database/search?q=${encodeURIComponent(qc)}&type=release&per_page=${n}`);
       const results = d.results || [];
       const newOnes = results.filter(r => r.id && !hitMap.has(r.id)).length;
-      dbLog(`  [${label}] "${qc.slice(0,50)}" → ${results.length} res, ${newOnes} novo(s)`, results.length ? 'ok' : 'warn');
+      dbLog(`  [${label}] "${qc.slice(0,50)}" → ${results.length} res, ${newOnes} new`, results.length ? 'ok' : 'warn');
       results.forEach(r => addHit(r, label));
     } catch(e) {
       if (e.message === 'ABORTED' || e.message.startsWith('ABORT')) throw e;
@@ -635,11 +666,11 @@ async function step1_findCandidates(validTracks) {
   for (let bi = 0; bi < batches.length; bi++) {
     if (_searchAborted) break;
     const batch = batches[bi];
-    const bLabel = `lote ${bi+1}/${batches.length}`;
-    dbLog(`── ${bLabel.toUpperCase()} (faixas ${bi*BATCH_SIZE_S1+1}–${Math.min((bi+1)*BATCH_SIZE_S1, validTracks.length)}) ──`, 'info');
+    const bLabel = `batch ${bi+1}/${batches.length}`;
+    dbLog(`── ${bLabel.toUpperCase()} (tracks ${bi*BATCH_SIZE_S1+1}–${Math.min((bi+1)*BATCH_SIZE_S1, validTracks.length)}) ──`, 'info');
 
     // Artist-group queries — up to 3 per batch, groups of 3 artists
-    const batchArtists = [...new Set(batch.map(t=>t.artist).filter(Boolean))];
+    const batchArtists = [...new Set(batch.map(x=>x.artist).filter(Boolean))];
     const G = 3;
     let groupCount = 0;
     for (let g = 0; g < batchArtists.length && groupCount < 3; g += G) {
@@ -663,7 +694,7 @@ async function step1_findCandidates(validTracks) {
 
     // Pause between batches (except after the last one)
     if (bi < batches.length - 1) {
-      await batchPause(`antes do lote ${bi+2}`);
+      await batchPause(t('before batch {n}',{n:bi+2}));
     }
   }
 
@@ -677,9 +708,9 @@ async function step1_findCandidates(validTracks) {
   const combined  = [...multiHit, ...singleHit].slice(0, MAX_CANDS);
 
   dbSep();
-  dbLog(`PASSO 1 concluído — ${sorted.length} únicos, ${multiHit.length} multi-hit, ${combined.length} selecionados`, 'info');
+  dbLog(`STEP 1 done — ${sorted.length} unique, ${multiHit.length} multi-hit, ${combined.length} selected`, 'info');
   multiHit.slice(0,8).forEach(([id,meta]) => dbLog(`  ★ #${id} (${meta.hits}h) — ${meta.title}`, 'ok'));
-  if (sorted.length > MAX_CANDS) dbLog(`⚠ Limitado a ${MAX_CANDS} de ${sorted.length}`, 'warn');
+  if (sorted.length > MAX_CANDS) dbLog(`⚠ Capped at ${MAX_CANDS} of ${sorted.length}`, 'warn');
   dbSep();
 
   const result = new Map();
@@ -696,8 +727,8 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
   const ids = [...candidateMap.keys()];
   const releaseMap = new Map();
 
-  dbLog('PASSO 2 — Buscando tracklists', 'info');
-  dbLog(`${ids.length} release(s) · lotes de ${BATCH_SIZE_S2}`, 'info');
+  dbLog('STEP 2 — Fetching tracklists', 'info');
+  dbLog(`${ids.length} release(s) · batches of ${BATCH_SIZE_S2}`, 'info');
   dbSep();
 
   let bestMatchCount = 0;
@@ -717,7 +748,7 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
   for (let bi = 0; bi < batches.length; bi++) {
     if (_searchAborted) break;
     const batch = batches[bi];
-    dbLog(`── LOTE ${bi+1}/${batches.length} (releases ${bi*BATCH_SIZE_S2+1}–${Math.min((bi+1)*BATCH_SIZE_S2, ids.length)}) ──`, 'info');
+    dbLog(`── BATCH ${bi+1}/${batches.length} (releases ${bi*BATCH_SIZE_S2+1}–${Math.min((bi+1)*BATCH_SIZE_S2, ids.length)}) ──`, 'info');
 
     for (let ri = 0; ri < batch.length; ri++) {
       if (_searchAborted) break;
@@ -730,7 +761,7 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
       if (meta.hits === 1 && bestMatchCount >= 2) {
         const titleWords = normalize(meta.title||'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
         if (!titleWords.some(w => multiHitWords.has(w))) {
-          dbLog(`[${processed}/${ids.length}] #${id} (1h) — pulado`, 'warn');
+          dbLog(`[${processed}/${ids.length}] #${id} (1h) — skipped`, 'warn');
           continue;
         }
       }
@@ -742,7 +773,7 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
         const artists  = (d.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).filter(Boolean).join(', ');
         const tracklist = (d.tracklist||[]).filter(rt=>rt.type_!=='heading'&&(rt.title||'').trim());
         const cover    = (d.images||[])[0]?.uri150 || (d.images||[])[0]?.uri || meta.thumb || '';
-        dbLog(`  → "${d.title}" · ${artists} · ${tracklist.length} faixa(s)`, 'ok');
+        dbLog(`  → "${d.title}" · ${artists} · ${tracklist.length} track(s)`, 'ok');
 
         const matches = [];
         for (const inp of validTracks) {
@@ -755,7 +786,7 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
             }
           }
         }
-        if (!matches.length) dbLog('  → sem match', 'warn');
+        if (!matches.length) dbLog('  → no match', 'warn');
         if (matches.length > bestMatchCount) bestMatchCount = matches.length;
 
         releaseMap.set(id, {
@@ -777,12 +808,12 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
 
     // Pause between batches (except after the last one)
     if (bi < batches.length - 1) {
-      await batchPause(`antes do lote ${bi+2} de releases`);
+      await batchPause(t('before release batch {n}',{n:bi+2}));
     }
   }
 
   dbSep();
-  dbLog('PASSO 2 concluído', 'info');
+  dbLog('STEP 2 done', 'info');
   return releaseMap;
 }
 
@@ -807,8 +838,8 @@ function groupByAlbum(releases){
 }
 
 async function runSearch(fuzzy){
-  const valid=tracks.filter(t=>t.title.trim());
-  if(!valid.length){toast('Adicione ao menos uma música','error');return;}
+  const valid=tracks.filter(x=>x.title.trim());
+  if(!valid.length){toast(t('Add at least one track'),'error');return;}
 
   // Reset state
   _searchPaused=false; _searchAborted=false; _errorCount=0;
@@ -817,44 +848,44 @@ async function runSearch(fuzzy){
   const btnC = document.getElementById('btn-covers');
   const btnP = document.getElementById('btn-pause');
   btn.disabled=true; btnC.classList.remove('visible');
-  if(btnP){ btnP.style.display='inline-block'; btnP.textContent='⏸ Pausar'; }
+  if(btnP){ btnP.style.display='inline-block'; btnP.textContent=t('⏸ Pause'); }
   const btnA=document.getElementById('btn-abort');
   if(btnA) btnA.style.display='inline-block';
 
   dbClear();
-  dbLog(`Modo: ${fuzzy?'Exact+Covers+Parciais':'Somente Exact'}`, 'info');
-  dbLog(`Key Discogs: ${localStorage.getItem('discogs_key')?'SIM ✓':'NÃO ⚠'}`, localStorage.getItem('discogs_key')?'ok':'warn');
-  dbLog(`${valid.length} música(s) na lista`, 'info');
+  dbLog(`Mode: ${fuzzy?'Exact+Covers+Partials':'Exact only'}`, 'info');
+  dbLog(`Discogs key: ${localStorage.getItem('discogs_key')?'YES ✓':'NO'}`, localStorage.getItem('discogs_key')?'ok':'warn');
+  dbLog(`${valid.length} track(s) in the list`, 'info');
 
   document.getElementById('results-content').innerHTML=
     `<div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
-     <div class="progress-text" id="prog-text">Iniciando…</div></div>`;
+     <div class="progress-text" id="prog-text">${t('Starting…')}</div></div>`;
 
   try{
     const candidateMap=await step1_findCandidates(valid);
     if(_searchAborted){ showAborted(); return; }
     if(!candidateMap.size){
       document.getElementById('results-content').innerHTML=
-        `<div class="status-msg">Nenhum candidato encontrado.<br><small>Verifique a Discogs Consumer Key.</small></div>`;
+        `<div class="status-msg">${t('No candidates found.')}</div>`;
       return;
     }
 
     // Pause between steps so rate limit window recovers
-    await batchPause('início do Passo 2');
+    await batchPause(t('start of step 2'));
     if(_searchAborted){ showAborted(); return; }
 
     const releaseMap=await step2_fetchAndScore(candidateMap,valid,fuzzy);
     if(_searchAborted){ showAborted(); return; }
 
-    setProgress(1,'Agrupando resultados…'); await sleep(80);
+    setProgress(1,t('Grouping results…')); await sleep(80);
 
     const scored=[...releaseMap.values()].filter(r=>r.matches.length>0)
       .sort((a,b)=>b.matches.length-a.matches.length||b.score-a.score);
 
     dbSep();
     const grps=groupByAlbum(scored);
-    dbLog(`RESULTADO: ${scored.length} release(s) → ${grps.length} álbum(ns)`,'info');
-    grps.forEach((g,i)=>dbLog(`  #${i+1} [${g.pressings.length}p] "${g.best.title}" — ${g.best.matches.length} músicas`,'match'));
+    dbLog(`RESULT: ${scored.length} release(s) → ${grps.length} album(s)`,'info');
+    grps.forEach((g,i)=>dbLog(`  #${i+1} [${g.pressings.length}p] "${g.best.title}" — ${g.best.matches.length} tracks`,'match'));
 
     renderResults(grps, valid.length);
     if(!fuzzy) btnC.classList.add('visible');
@@ -863,8 +894,8 @@ async function runSearch(fuzzy){
     if(e.message==='ABORTED'||e.message.startsWith('ABORT')){
       showAborted(e.message);
     } else {
-      dbLog(`ERRO FATAL: ${e.message}`,'error');
-      document.getElementById('results-content').innerHTML=`<div class="status-msg">Erro: ${esc(e.message)}</div>`;
+      dbLog(`FATAL ERROR: ${e.message}`,'error');
+      document.getElementById('results-content').innerHTML=`<div class="status-msg">${t('Error')}: ${esc(e.message)}</div>`;
     }
   }finally{
     btn.disabled=false;
@@ -875,39 +906,39 @@ async function runSearch(fuzzy){
 }
 
 function showAborted(msg=''){
-  dbLog('🛑 Busca interrompida'+(msg?' — '+msg:''),'error');
+  dbLog('🛑 Search stopped'+(msg?' — '+msg:''),'error');
   document.getElementById('results-content').innerHTML=
-    `<div class="status-msg">🛑 Busca interrompida.<br><small>Clique em Buscar para recomeçar.</small></div>`;
+    `<div class="status-msg">🛑 ${t('Search stopped.')}<br><small>${t('Click Search to start over.')}</small></div>`;
 }
 
 function abortSearch(){
   _searchAborted=true; _searchPaused=false;
   setPaused(false);
-  toast('Busca interrompida.','error');
+  toast(t('Search stopped.'),'error');
 }
 
-function setProgress(f,t){
+function setProgress(f,text){
   const p=document.getElementById('prog');
   if(p && f>=0) p.style.width=Math.round(f*100)+'%';
-  const x=document.getElementById('prog-text'); if(x)x.textContent=t;
+  const x=document.getElementById('prog-text'); if(x)x.textContent=text;
 }
 
 // ── RENDER ────────────────────────────────────────
 function renderResults(groups,totalInput){
   const rc=document.getElementById('results-content');
   if(!groups.length){
-    rc.innerHTML=`<div class="status-msg">Nenhum álbum encontrado com as músicas da lista.<br>
-      <small>Tente clicar em "Incluir Covers e Parciais" ou verifique os títulos.</small></div>`;
+    rc.innerHTML=`<div class="status-msg">${t('No album found with the tracks in the list.')}<br>
+      <small>${t('Try "Include Covers and Partials" or check the titles.')}</small></div>`;
     return;
   }
 
   let html=`<div class="results-header">
     <div class="legend">
-      <span class="legend-item"><span class="dot dot-exact"></span>Exato</span>
+      <span class="legend-item"><span class="dot dot-exact"></span>${t('Exact')}</span>
       <span class="legend-item"><span class="dot dot-cover"></span>Cover</span>
-      <span class="legend-item"><span class="dot dot-partial"></span>Parcial</span>
+      <span class="legend-item"><span class="dot dot-partial"></span>${t('Partial')}</span>
     </div>
-    <div class="results-count">${groups.length} álbum(ns) · ${totalInput} música(s) na lista</div>
+    <div class="results-count">${t('{a} album(s) · {n} track(s) in the list',{a:groups.length,n:totalInput})}</div>
   </div>`;
 
   groups.forEach((g,gi)=>{
@@ -922,7 +953,7 @@ function renderResults(groups,totalInput){
       :`<div class="thumb-ph"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></div>`;
 
     const matchRows=rel.matches.map(m=>{
-      const lbl=m.type==='exact'?'Exato':m.type==='cover'?'Cover':'Parcial';
+      const lbl=m.type==='exact'?t('Exact'):m.type==='cover'?'Cover':t('Partial');
       const diff=m.type!=='exact'?`<span class="match-artist">${esc(m.releaseArtist)}</span>`:'';
       return`<div class="match-item"><span class="match-badge badge-${m.type}">${lbl}</span><span class="match-track">${esc(m.releaseTrack)}</span>${diff}</div>`;
     }).join('');
@@ -931,7 +962,7 @@ function renderResults(groups,totalInput){
     const otherPressings=g.pressings.filter(p=>p.id!==rel.id);
     const pressingsHtml=otherPressings.length?`
       <div class="pressings-toggle" onclick="togglePressings(this)">
-        ▸ ${otherPressings.length} outra(s) prensagem(ns) / edição(ões)
+        ▸ ${t('{n} other pressing(s) / edition(s)',{n:otherPressings.length})}
       </div>
       <div class="pressings-list">
         ${otherPressings.map(p=>{
@@ -945,7 +976,7 @@ function renderResults(groups,totalInput){
         }).join('')}
       </div>`:
       `<div style="padding:0.4rem 0.85rem;font-size:0.58rem;color:var(--muted);border-top:1px solid var(--groove)">
-        <a href="https://www.discogs.com/release/${rel.id}" target="_blank" style="color:var(--gold-dim);text-decoration:none">Ver no Discogs ↗</a>
+        <a href="https://www.discogs.com/release/${rel.id}" target="_blank" style="color:var(--gold-dim);text-decoration:none">${t('View on Discogs ↗')}</a>
       </div>`;
 
     html+=`<div class="album-group" style="animation-delay:${gi*0.05}s">
@@ -961,7 +992,7 @@ function renderResults(groups,totalInput){
             </div>
             <div class="cov-wrap">
               <div class="cov-bg"><div class="cov-fill" style="width:${pct}%;background:${clr}"></div></div>
-              <span class="cov-label" style="color:${clr}">${unique}/${totalInput} músicas (${pct}%)</span>
+              <span class="cov-label" style="color:${clr}">${t('{u}/{n} tracks ({p}%)',{u:unique,n:totalInput,p:pct})}</span>
             </div>
           </div>
           <div class="score-badge">
@@ -970,7 +1001,7 @@ function renderResults(groups,totalInput){
           </div>
         </div>
         <div class="album-tracks">
-          <div class="tracks-title">Músicas encontradas</div>
+          <div class="tracks-title">${t('Tracks found')}</div>
           ${matchRows}
         </div>
         ${pressingsHtml}
@@ -998,12 +1029,12 @@ function routeFile(f){
   if(n.endsWith('.txt'))parseTxt(f);
   else if(n.endsWith('.docx')||n.endsWith('.doc'))parseDocx(f);
   else if(n.endsWith('.xlsx')||n.endsWith('.xls')||n.endsWith('.csv'))parseExcel(f);
-  else toast('Formato não suportado','error');
+  else toast(t('Unsupported format'),'error');
 }
 function handleTextFile(inp){const f=inp.files[0];if(f){routeFile(f);inp.value='';}}
 function handleExcelFile(inp){const f=inp.files[0];if(f){routeFile(f);inp.value='';}}
 function parseTxt(f){const r=new FileReader();r.onload=e=>importLines(e.target.result.split(/\r?\n/),f.name);r.readAsText(f,'UTF-8');}
-function parseDocx(f){const r=new FileReader();r.onload=e=>mammoth.extractRawText({arrayBuffer:e.target.result}).then(res=>importLines(res.value.split(/\r?\n/),f.name)).catch(()=>toast('Erro .docx','error'));r.readAsArrayBuffer(f);}
+function parseDocx(f){const r=new FileReader();r.onload=e=>mammoth.extractRawText({arrayBuffer:e.target.result}).then(res=>importLines(res.value.split(/\r?\n/),f.name)).catch(()=>toast(t('Could not read the .docx'),'error'));r.readAsArrayBuffer(f);}
 function parseExcel(f){
   const r=new FileReader();
   r.onload=e=>{
@@ -1011,7 +1042,7 @@ function parseExcel(f){
       const wb=XLSX.read(e.target.result,{type:'array'});
       const ws=wb.Sheets[wb.SheetNames[0]];
       const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
-      if(!rows.length){toast('Planilha vazia','error');return;}
+      if(!rows.length){toast(t('Empty spreadsheet'),'error');return;}
       const hdr=(rows[0]||[]).map(c=>normalize(String(c)));
       const tIdx=hdr.findIndex(c=>['titulo','title','track','faixa','musica','nome'].some(k=>c.includes(k)));
       const aIdx=hdr.findIndex(c=>['artista','artist','banda','interprete','performer'].some(k=>c.includes(k)));
@@ -1023,9 +1054,9 @@ function parseExcel(f){
         const artist=String(aIdx>=0?row[aIdx]:(row[1]||'')).trim();
         if(title)imp.push({title,artist});
       }
-      if(!imp.length){toast('Nenhuma faixa na planilha','error');return;}
+      if(!imp.length){toast(t('No tracks in the spreadsheet'),'error');return;}
       applyImport(imp,f.name);
-    }catch(err){toast('Erro planilha: '+err.message,'error');}
+    }catch(err){toast(t('Spreadsheet error')+': '+err.message,'error');}
   };
   r.readAsArrayBuffer(f);
 }
@@ -1038,35 +1069,35 @@ function importLines(lines,src){
     if(m)imp.push({title:m[1].trim(),artist:m[2].trim()});
     else imp.push({title:line,artist:''});
   }
-  if(!imp.length){toast('Nenhuma faixa no arquivo','error');return;}
+  if(!imp.length){toast(t('No tracks in the file'),'error');return;}
   applyImport(imp,src);
 }
 
 function applyImport(imp,src){
-  if(tracks.some(t=>t.title.trim())){
-    if(!confirm(`${imp.length} faixa(s) de "${src}".\nSUBSTITUIR a lista? (Cancelar = adicionar)`)){}
+  if(tracks.some(x=>x.title.trim())){
+    if(!confirm(t('{n} track(s) from "{src}".\nREPLACE the list? (Cancel = add to it)',{n:imp.length,src}))){}
     else tracks=[];
   }else{tracks=[];}
 
-  imp.forEach(t=>addTrack(t.title,t.artist));
+  imp.forEach(x=>addTrack(x.title,x.artist));
   renderTracks();
-  toast(`✓ ${imp.length} faixa(s) importadas de "${src}"`,'success');
+  toast(t('✓ {n} track(s) imported from "{src}"',{n:imp.length,src}),'success');
 }
 
 // ── AUTH UI ───────────────────────────────────────
 function updateAuthUI(){
   const dcKey=localStorage.getItem('discogs_key')||'';
   document.getElementById('dc-dot').className='auth-dot'+(dcKey?' ok':'');
-  document.getElementById('dc-status-text').textContent=dcKey?'Discogs: key salva ✓':'Discogs: sem key (opcional)';
+  document.getElementById('dc-status-text').textContent=dcKey?t('Discogs: key saved ✓'):t('Discogs: no key (optional)');
   document.getElementById('btn-discogs-auth').classList.toggle('connected',!!dcKey);
   document.getElementById('dc-btn-text').textContent=dcKey?'Discogs ✓':'Discogs Key';
   if(dcKey)document.getElementById('modal-discogs-key').value=dcKey;
 }
 function saveDiscogsKey(){
   const k=document.getElementById('modal-discogs-key').value.trim();
-  if(!k){toast('Cole a Consumer Key','error');return;}
+  if(!k){toast(t('Paste the Consumer Key'),'error');return;}
   localStorage.setItem('discogs_key',k);closeModal('modal-discogs');updateAuthUI();
-  toast('✓ Discogs Key salva!','success');
+  toast(t('✓ Discogs key saved!'),'success');
 }
 
 // ── YOUTUBE ───────────────────────────────────────
@@ -1094,26 +1125,26 @@ function parseSetlist(text,artistFirst){
 async function loadYouTube(){
   const st=document.getElementById('yt-status'), btn=document.getElementById('btn-load-yt');
   const id=ytId(document.getElementById('yt-url').value.trim());
-  if(!id){toast('Link do YouTube inválido','error');return;}
+  if(!id){toast(t('Invalid YouTube link'),'error');return;}
   const artistFirst=document.getElementById('yt-order').value==='artist';
   btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';
   try{
-    st.textContent='Lendo descrição e comentários…';
+    st.textContent=t('Reading description and comments…');
     const r=await fetch(`${API_BASE}/youtube/${id}`);
     const d=await r.json();
-    if(!r.ok)throw new Error(d.error||'YouTube '+r.status);
+    if(!r.ok)throw new Error(t(d.error||'YouTube '+r.status));
     const descList=parseSetlist(d.description,artistFirst);
-    dbLog('YouTube "'+d.title+'": '+descList.length+' linhas na descrição','info');
-    let best={src:'descrição',list:descList};
+    dbLog('YouTube "'+d.title+'": '+descList.length+' lines in the description','info');
+    let best={src:t('description'),list:descList};
     for(const c of d.comments){
       const l=parseSetlist(c.text,artistFirst);
-      if(l.length>best.list.length)best={src:'comentário de '+c.author,list:l};
+      if(l.length>best.list.length)best={src:t('comment by {a}',{a:c.author}),list:l};
     }
     if(best.list.length<3){
-      st.textContent='Nenhuma lista encontrada (descrição ou comentários). Cole o texto manualmente num .txt e importe.';
-      toast('Nenhum setlist encontrado nesse vídeo','error');
+      st.textContent=t('No list found in the description or comments. Paste the text into a .txt and import it.');
+      toast(t('No setlist found in this video'),'error');
     }else{
-      st.textContent='Fonte: '+best.src+' — '+best.list.length+' faixas';
+      st.textContent=t('Source: {src} — {n} tracks',{src:best.src,n:best.list.length});
       applyImport(best.list,'YouTube');
     }
   }catch(e){st.textContent=e.message;toast(e.message,'error');}
@@ -1128,7 +1159,7 @@ let _expCancel=false;
 // Login in a popup, as in ConcertFYI: the page keeps its list and results.
 // The popup loads this same page, which trades the code for a token and closes.
 async function spLogin(){
-  if(location.protocol==='file:'){toast('Login do Spotify só funciona pelo site, não abrindo o arquivo','error');return null;}
+  if(location.protocol==='file:'){toast(t('Spotify login only works on the website, not from the file'),'error');return null;}
   const verifier=b64url(crypto.getRandomValues(new Uint8Array(64)));
   const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
   localStorage.setItem('sp_verifier',verifier);
@@ -1137,11 +1168,11 @@ async function spLogin(){
   const w=420,h=640;
   const pop=window.open('https://accounts.spotify.com/authorize?'+p,'spotify_auth',
     `width=${w},height=${h},left=${window.screenX+(window.outerWidth-w)/2},top=${window.screenY+(window.outerHeight-h)/2}`);
-  if(!pop){toast('Permita pop-ups para entrar no Spotify','error');return null;}
+  if(!pop){toast(t('Allow pop-ups to log in to Spotify'),'error');return null;}
   return new Promise(resolve=>{
-    const done=()=>{clearInterval(t);window.removeEventListener('message',onMsg);resolve(getUserToken());};
+    const done=()=>{clearInterval(timer);window.removeEventListener('message',onMsg);resolve(getUserToken());};
     const onMsg=e=>{if(e.origin===location.origin&&e.data==='sp-auth')done();};
-    const t=setInterval(()=>{if(pop.closed)done();},500);
+    const timer=setInterval(()=>{if(pop.closed)done();},500);
     window.addEventListener('message',onMsg);
   });
 }
@@ -1175,9 +1206,9 @@ async function handleSpotifyCallback(){
         body:new URLSearchParams({client_id:SPOTIFY_CLIENT_ID,grant_type:'authorization_code',
           code,redirect_uri:SP_REDIRECT(),code_verifier:localStorage.getItem('sp_verifier')||''}).toString()});
       const d=await r.json();
-      if(!r.ok)throw new Error(d.error_description||d.error||'falha no login');
+      if(!r.ok)throw new Error(d.error_description||d.error||'login failed');
       saveUserTokens(d);
-    }catch(e){toast('Login Spotify falhou: '+e.message,'error');}
+    }catch(e){toast(t('Spotify login failed')+': '+e.message,'error');}
   }else toast('Spotify: '+err,'error');
   if(window.opener){window.opener.postMessage('sp-auth',location.origin);window.close();}
 }
@@ -1186,38 +1217,38 @@ async function spApi(url,opts){
     const r=await fetch(url,opts);
     if(r.status===429){
       const w=(parseInt(r.headers.get('Retry-After')||'5',10)+1)*1000;
-      dbLog('Spotify 429 — aguardando '+Math.round(w/1000)+'s','warn');
+      dbLog('Spotify 429 — waiting '+Math.round(w/1000)+'s','warn');
       await sleep(w);continue;
     }
     return r;
   }
-  throw new Error('Spotify: limite de requisições (429) persistente');
+  throw new Error(t('Spotify: rate limit (429) persists'));
 }
-async function spFindTrack(t,h){
-  const art=(t.artist||'').split(/[,&]/)[0].trim();
-  const title=t.title.replace(/"/g,'').trim();
+async function spFindTrack(tr,h){
+  const art=(tr.artist||'').split(/[,&]/)[0].trim();
+  const title=tr.title.replace(/"/g,'').trim();
   const queries=[];
   if(art)queries.push(`track:${title} artist:${art}`);
   queries.push(art?`${title} ${art}`:title);
   for(let i=0;i<queries.length;i++){
     const r=await spApi('https://api.spotify.com/v1/search?type=track&limit=10&q='+encodeURIComponent(queries[i]),{headers:h});
     if(!r.ok){
-      if(r.status===401)throw new Error('Sessão Spotify expirada — clique novamente');
-      dbLog('Busca Spotify '+r.status+' para "'+t.title+'"','warn');continue;
+      if(r.status===401)throw new Error(t('Spotify session expired — click again'));
+      dbLog('Spotify search '+r.status+' for "'+tr.title+'"','warn');continue;
     }
     const d=await r.json();
     const items=(d.tracks&&d.tracks.items)||[];
     if(!items.length)continue;
     if(i===0)return items[0].uri;
-    const want=stripExtras(t.title);
+    const want=stripExtras(tr.title);
     const hit=items.find(x=>stripExtras(x.name).includes(want)||want.includes(stripExtras(x.name)));
     if(hit)return hit.uri;
   }
   return null;
 }
 async function exportToSpotify(){
-  const list=tracks.filter(t=>t.title.trim());
-  if(!list.length){toast('Lista vazia','error');return;}
+  const list=tracks.filter(x=>x.title.trim());
+  if(!list.length){toast(t('Empty list'),'error');return;}
   const tok=(await getUserToken())||(await spLogin());
   if(!tok)return;
   const btn=document.getElementById('btn-export'), cb=document.getElementById('btn-export-cancel'), st=document.getElementById('exp-status');
@@ -1228,34 +1259,34 @@ async function exportToSpotify(){
   try{
     dbSep();
     for(let i=0;i<list.length;i++){
-      if(_expCancel)throw new Error('Cancelado');
-      st.textContent=`Buscando ${i+1}/${list.length}: ${list[i].title}`;
+      if(_expCancel)throw new Error(t('Cancelled'));
+      st.textContent=t('Searching {i}/{n}: {title}',{i:i+1,n:list.length,title:list[i].title});
       const uri=await spFindTrack(list[i],h);
       if(uri){if(!uris.includes(uri))uris.push(uri);}
-      else{missing.push((list[i].artist?list[i].artist+' - ':'')+list[i].title);dbLog('Não achou no Spotify: '+list[i].title+' / '+list[i].artist,'warn');}
+      else{missing.push((list[i].artist?list[i].artist+' - ':'')+list[i].title);dbLog('Not on Spotify: '+list[i].title+' / '+list[i].artist,'warn');}
       await sleep(120);
     }
-    if(!uris.length)throw new Error('Nenhuma faixa encontrada no Spotify');
-    st.textContent='Criando playlist…';
+    if(!uris.length)throw new Error(t('No tracks found on Spotify'));
+    st.textContent=t('Creating playlist…');
     const cr=await spApi('https://api.spotify.com/v1/me/playlists',{method:'POST',
       headers:{...h,'Content-Type':'application/json'},
       body:JSON.stringify({name,description:'Criada com Crate Digger',public:false})});
     const pl=await cr.json();
     if(!cr.ok){
       if(cr.status===401){localStorage.removeItem('sp_user_token');localStorage.removeItem('sp_user_refresh');}
-      throw new Error('Criar playlist: '+cr.status+' '+((pl.error&&pl.error.message)||'')+(cr.status===403?' (conta Premium / usuário cadastrado no dashboard?)':''));
+      throw new Error(t('Create playlist')+': '+cr.status+' '+((pl.error&&pl.error.message)||'')+(cr.status===403?' '+t('(Is your account registered in the app?)'):''));
     }
     for(let i=0;i<uris.length;i+=100){
-      st.textContent=`Adicionando faixas ${Math.min(i+100,uris.length)}/${uris.length}…`;
+      st.textContent=t('Adding tracks {a}/{n}…',{a:Math.min(i+100,uris.length),n:uris.length});
       const ar=await spApi(`https://api.spotify.com/v1/playlists/${pl.id}/items`,{method:'POST',
         headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({uris:uris.slice(i,i+100)})});
-      if(!ar.ok){const e=await ar.json().catch(()=>({}));throw new Error('Adicionar faixas: '+ar.status+' '+((e.error&&e.error.message)||''));}
+      if(!ar.ok){const e=await ar.json().catch(()=>({}));throw new Error(t('Add tracks')+': '+ar.status+' '+((e.error&&e.error.message)||''));}
     }
     const url=(pl.external_urls&&pl.external_urls.spotify)||'';
-    st.innerHTML=`✓ ${uris.length}/${list.length} faixas · <a href="${esc(url)}" target="_blank" style="color:var(--gold)">abrir playlist</a>`+
-      (missing.length?`<br>Não encontradas (${missing.length}):<br>`+missing.map(esc).join('<br>'):'');
-    toast(`✓ Playlist criada (${uris.length} faixas)`,'success');
-  }catch(e){st.textContent=e.message;toast(e.message,'error');dbLog('Erro playlist: '+e.message,'error');}
+    st.innerHTML=`✓ ${t('{a}/{n} tracks',{a:uris.length,n:list.length})} · <a href="${esc(url)}" target="_blank" style="color:var(--gold)">${t('open playlist')}</a>`+
+      (missing.length?`<br>${t('Not found ({n})',{n:missing.length})}:<br>`+missing.map(esc).join('<br>'):'');
+    toast(t('✓ Playlist created ({n} tracks)',{n:uris.length}),'success');
+  }catch(e){st.textContent=e.message;toast(e.message,'error');dbLog('Playlist error: '+e.message,'error');}
   finally{btn.disabled=false;cb.style.display='none';}
 }
 
@@ -1263,16 +1294,16 @@ async function loadSpotifyPlaylist(){
   const url=document.getElementById('sp-url').value.trim();
   const btn=document.getElementById('btn-load-sp');
   const m=url.match(/playlist\/([a-zA-Z0-9]{22})/);
-  if(!m){toast(url?'Link inválido':'Cole o link da playlist','error');return;}
+  if(!m){toast(url?t('Invalid link'):t('Paste the playlist link'),'error');return;}
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span>';
   try{
     const r=await fetch(`${API_BASE}/spotify/playlist/${m[1]}`);
     const d=await r.json();
-    if(!r.ok)throw new Error(d.error||'Spotify '+r.status);
-    if(!d.tracks.length)throw new Error('Playlist vazia');
+    if(!r.ok)throw new Error(t(d.error||'Spotify '+r.status));
+    if(!d.tracks.length)throw new Error(t('Empty playlist'));
     const prev=document.getElementById('playlist-preview');
     const img=d.image?`<img class="playlist-cover" src="${esc(d.image)}" alt="">`:'';
-    prev.innerHTML=`${img}<div><div class="playlist-name">${esc(d.name||'Playlist')}</div><div class="playlist-sub">por ${esc(d.owner)}</div><div class="playlist-count">♪ ${d.tracks.length} faixas</div></div>`;
+    prev.innerHTML=`${img}<div><div class="playlist-name">${esc(d.name||'Playlist')}</div><div class="playlist-sub">${t('by {o}',{o:esc(d.owner)})}</div><div class="playlist-count">♪ ${t('{n} tracks',{n:d.tracks.length})}</div></div>`;
     prev.classList.add('open');
     applyImport(d.tracks,d.name||'Spotify');
   }catch(e){toast(e.message,'error');}
