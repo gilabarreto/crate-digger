@@ -7,3 +7,6 @@ discogs-finder*.html
 *:Zone.Identifier
 .dev.vars
 .wrangler/
+
+# Histórico local do VS Code
+.history/
