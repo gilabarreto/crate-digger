@@ -52,7 +52,35 @@ async function youtube(id, env) {
     author: it.snippet.topLevelComment.snippet.authorDisplayName || '?',
     text: it.snippet.topLevelComment.snippet.textDisplay || '',
   }));
-  return [200, { title: v.items[0].snippet.title, description: v.items[0].snippet.description || '', comments }];
+  return [200, { title: v.items[0].snippet.title, description: v.items[0].snippet.description || '', comments, music: await youtubeMusic(id) }];
+}
+
+// The "Music" section YouTube shows under the description (Content ID matches).
+// The Data API does not expose it, so this reads the watch page's own data.
+// ponytail: undocumented page format; returns [] whenever it changes or is blocked.
+async function youtubeMusic(id) {
+  try {
+    const r = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en' },
+    });
+    const m = (await r.text()).match(/ytInitialData"?\]? = (\{.*?\});<\/script>/s);
+    if (!m) return [];
+    const out = [];
+    for (const p of JSON.parse(m[1]).engagementPanels || []) {
+      const items = p.engagementPanelSectionListRenderer?.content?.structuredDescriptionContentRenderer?.items || [];
+      for (const it of items) {
+        const list = it.horizontalCardListRenderer;
+        if (list?.header?.richListHeaderRenderer?.title?.simpleText !== 'Music') continue;
+        for (const c of list.cards || []) {
+          const a = c.videoAttributeViewModel;
+          if (a?.title) out.push({ title: a.title, artist: /^__/.test(a.subtitle || '') ? '' : a.subtitle || '' });
+        }
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 export default {
