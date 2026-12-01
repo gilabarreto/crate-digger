@@ -5,3 +5,5 @@
 discogs-finder*.html
 
 *:Zone.Identifier
+.dev.vars
+.wrangler/

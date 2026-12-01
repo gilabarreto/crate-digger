@@ -1,0 +1,74 @@
+// Two read-only routes, each returning only what the page needs, so the app's
+// keys and tokens never reach the browser.
+// ponytail: no per-IP limit or cache; a YouTube import costs 2 of 10,000 daily units,
+// add KV cache and a rate limit if quota runs out.
+const ORIGINS = ['https://gilabarreto.github.io', 'http://127.0.0.1:5500'];
+
+let spToken = null, spExpiry = 0;
+async function spotifyToken(env) {
+  if (spToken && Date.now() < spExpiry) return spToken;
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: 'Basic ' + btoa(env.SPOTIFY_CLIENT_ID + ':' + env.SPOTIFY_CLIENT_SECRET),
+    },
+    body: 'grant_type=client_credentials',
+  });
+  if (!r.ok) throw new Error('Spotify auth ' + r.status);
+  const d = await r.json();
+  spToken = d.access_token;
+  spExpiry = Date.now() + (d.expires_in - 60) * 1000;
+  return spToken;
+}
+
+async function playlist(id, env) {
+  const h = { Authorization: 'Bearer ' + (await spotifyToken(env)) };
+  const mr = await fetch(`https://api.spotify.com/v1/playlists/${id}?fields=name,owner.display_name,images`, { headers: h });
+  if (!mr.ok) return [mr.status, { error: mr.status === 404 ? 'Playlist não encontrada (privada ou do próprio Spotify)' : 'Spotify ' + mr.status }];
+  const meta = await mr.json();
+  const tracks = [];
+  let next = `https://api.spotify.com/v1/playlists/${id}/items?limit=100`;
+  while (next) {
+    const r = await fetch(next, { headers: h });
+    if (!r.ok) return [r.status, { error: 'Spotify ' + r.status }];
+    const d = await r.json();
+    for (const i of d.items || []) {
+      const t = i.item || i.track;
+      if (t && t.name) tracks.push({ title: t.name, artist: (t.artists || []).map(a => a.name).join(', ') });
+    }
+    next = d.next;
+  }
+  return [200, { name: meta.name, owner: meta.owner?.display_name || '', image: meta.images?.[0]?.url || '', tracks }];
+}
+
+async function youtube(id, env) {
+  const key = encodeURIComponent(env.YOUTUBE_API_KEY);
+  const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${key}`)).json();
+  if (v.error) return [502, { error: 'YouTube: ' + v.error.message }];
+  if (!v.items?.length) return [404, { error: 'Vídeo não encontrado' }];
+  const c = await (await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${id}&maxResults=100&order=relevance&textFormat=plainText&key=${key}`)).json();
+  const comments = (c.items || []).map(it => ({
+    author: it.snippet.topLevelComment.snippet.authorDisplayName || '?',
+    text: it.snippet.topLevelComment.snippet.textDisplay || '',
+  }));
+  return [200, { title: v.items[0].snippet.title, description: v.items[0].snippet.description || '', comments }];
+}
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('Origin');
+    const cors = ORIGINS.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {};
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    const { pathname } = new URL(req.url);
+    let m, out;
+    try {
+      if ((m = pathname.match(/^\/spotify\/playlist\/([A-Za-z0-9]{22})$/))) out = await playlist(m[1], env);
+      else if ((m = pathname.match(/^\/youtube\/([A-Za-z0-9_-]{11})$/))) out = await youtube(m[1], env);
+      else out = [404, { error: 'Not found' }];
+    } catch (e) {
+      out = [502, { error: e.message }];
+    }
+    return Response.json(out[1], { status: out[0], headers: cors });
+  },
+};
