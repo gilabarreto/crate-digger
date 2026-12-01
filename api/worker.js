@@ -25,7 +25,7 @@ async function spotifyToken(env) {
 async function playlist(id, env) {
   const h = { Authorization: 'Bearer ' + (await spotifyToken(env)) };
   const mr = await fetch(`https://api.spotify.com/v1/playlists/${id}?fields=name,owner.display_name,images`, { headers: h });
-  if (!mr.ok) return [mr.status, { error: mr.status === 404 ? 'Playlist não encontrada (privada ou do próprio Spotify)' : 'Spotify ' + mr.status }];
+  if (!mr.ok) return [mr.status, { error: mr.status === 404 ? 'Playlist not found (private or made by Spotify)' : 'Spotify ' + mr.status }];
   const meta = await mr.json();
   const tracks = [];
   let next = `https://api.spotify.com/v1/playlists/${id}/items?limit=100`;
@@ -46,7 +46,7 @@ async function youtube(id, env) {
   const key = encodeURIComponent(env.YOUTUBE_API_KEY);
   const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${key}`)).json();
   if (v.error) return [502, { error: 'YouTube: ' + v.error.message }];
-  if (!v.items?.length) return [404, { error: 'Vídeo não encontrado' }];
+  if (!v.items?.length) return [404, { error: 'Video not found' }];
   const c = await (await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${id}&maxResults=100&order=relevance&textFormat=plainText&key=${key}`)).json();
   const comments = (c.items || []).map(it => ({
     author: it.snippet.topLevelComment.snippet.authorDisplayName || '?',

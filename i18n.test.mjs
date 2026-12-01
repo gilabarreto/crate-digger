@@ -26,3 +26,9 @@ test('nothing named t hides the t() function', () => {
   const bindings = [...js.matchAll(/(?:[(,]\s*t\s*[,)=]|\bt\s*=>|(?:const|let|var)\s+t\b)/g)].map(m => m[0]);
   assert.deepEqual(bindings.filter(b => b !== '(s, vars = {}) {' ), []);
 });
+
+test('Worker error messages have a Portuguese entry', () => {
+  const worker = readFileSync(new URL('./api/worker.js', import.meta.url), 'utf8');
+  const keys = [...worker.matchAll(/error: '([^']+)'/g)].map(m => m[1]).filter(k => !/^(Not found|Spotify |YouTube: )/.test(k));
+  assert.deepEqual(keys.filter(k => !(k in PT)), []);
+});
