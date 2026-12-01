@@ -221,7 +221,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
   <div class="modal">
     <h3>Discogs Consumer Key</h3>
     <p>Crie em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a> → <strong>Create Application</strong>.<br>
-    Cole a <strong>Consumer Key</strong> abaixo. Isso é necessário para fazer mais de ~5 buscas sem ser bloqueado.</p>
+    Cole a <strong>Consumer Key</strong> abaixo. Opcional: sem ela o Discogs permite 25 chamadas por minuto; com ela, 60. Buscas longas ficam mais rápidas.</p>
     <label class="field-label">Consumer Key</label>
     <input type="text" id="modal-discogs-key" placeholder="abcdefghijklmnopqrst">
     <div class="modal-btns">
@@ -255,7 +255,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
           </button>
         </div>
         <div class="auth-status">
-          <span class="auth-pill"><span class="auth-dot" id="dc-dot"></span><span id="dc-status-text">Discogs: sem key</span></span>
+          <span class="auth-pill"><span class="auth-dot" id="dc-dot"></span><span id="dc-status-text">Discogs: sem key (opcional)</span></span>
         </div>
 
         <div class="spotify-section open" id="spotify-section">
@@ -339,7 +339,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
           <button class="btn-small" id="btn-abort" onclick="abortSearch()" style="display:none;color:var(--red);border-color:var(--red);flex:1">✕ Parar</button>
         </div>
         <div class="api-note">
-          Consumer Key do Discogs <strong style="color:var(--cream)">obrigatória</strong> para listas longas.<br>
+          Funciona sem chave. Uma Consumer Key do Discogs (opcional) deixa buscas longas ~2× mais rápidas.<br>
           Gratuita em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a>
         </div>
 
@@ -487,7 +487,7 @@ function closeModal(id){document.getElementById(id).classList.add('hidden');}
 //     → pause BATCH_PAUSE_S seconds between batches
 //     → scores each release against the FULL track list
 //
-// Rate limit (with Consumer Key): 60 req/min
+// Rate limit: 60 req/min with a Consumer Key, 25 without (callDelay)
 //   Per batch: ~10 calls × 1.2s = 12s elapsed → 50 req/min ✓
 //   Batch pause: 15s → full reset before next batch ✓
 // ══════════════════════════════════════════════════════════════
@@ -497,7 +497,8 @@ let _searchPaused  = false;
 let _searchAborted = false;
 let _errorCount    = 0;
 const MAX_ERRORS   = 5;       // abort after this many consecutive errors
-const CALL_DELAY   = 1200;    // ms between individual API calls
+// Discogs allows 25 calls/min per IP without a key and 60 with one
+const callDelay = () => localStorage.getItem('discogs_key') ? 1200 : 2500;
 const BATCH_SIZE_S1 = 10;     // tracks per batch in step 1
 const BATCH_SIZE_S2 = 8;      // releases per batch in step 2
 const BATCH_PAUSE_S = 15;     // seconds to pause between batches
@@ -623,7 +624,7 @@ async function step1_findCandidates(validTracks) {
       if (e.message === 'ABORTED' || e.message.startsWith('ABORT')) throw e;
       dbLog(`  ✗ [${label}]: ${e.message}`, 'error');
     }
-    await sleep(CALL_DELAY);
+    await sleep(callDelay());
   };
 
   // Split tracks into batches
@@ -771,7 +772,7 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
         if (e.message === 'ABORTED' || e.message.startsWith('ABORT')) throw e;
         dbLog(`  ✗ ${e.message}`, 'error');
       }
-      await sleep(1500);
+      await sleep(Math.max(1500, callDelay()));
     }
 
     // Pause between batches (except after the last one)
@@ -808,11 +809,6 @@ function groupByAlbum(releases){
 async function runSearch(fuzzy){
   const valid=tracks.filter(t=>t.title.trim());
   if(!valid.length){toast('Adicione ao menos uma música','error');return;}
-
-  if(!localStorage.getItem('discogs_key')){
-    const go=confirm('⚠ Sem Discogs Consumer Key as buscas vão falhar.\n\nClique em "Discogs Key" para adicionar a sua (gratuita).\n\nContinuar mesmo assim?');
-    if(!go) return;
-  }
 
   // Reset state
   _searchPaused=false; _searchAborted=false; _errorCount=0;
@@ -1061,7 +1057,7 @@ function applyImport(imp,src){
 function updateAuthUI(){
   const dcKey=localStorage.getItem('discogs_key')||'';
   document.getElementById('dc-dot').className='auth-dot'+(dcKey?' ok':'');
-  document.getElementById('dc-status-text').textContent=dcKey?'Discogs: key salva ✓':'Discogs: sem key';
+  document.getElementById('dc-status-text').textContent=dcKey?'Discogs: key salva ✓':'Discogs: sem key (opcional)';
   document.getElementById('btn-discogs-auth').classList.toggle('connected',!!dcKey);
   document.getElementById('dc-btn-text').textContent=dcKey?'Discogs ✓':'Discogs Key';
   if(dcKey)document.getElementById('modal-discogs-key').value=dcKey;
