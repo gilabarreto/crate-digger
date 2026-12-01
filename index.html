@@ -449,9 +449,6 @@ function dbCopy() {
   navigator.clipboard.writeText(text).then(() => toast('Log copiado!', 'success'));
 }
 
-// ── CONFIG ────────────────────────────────────────
-const SPOTIFY_CLIENT_ID_DEFAULT = '';
-
 // ── STATE ─────────────────────────────────────────
 let tracks = [];
 let spotifyToken = null, spotifyTokenExpiry = 0;
@@ -515,30 +512,6 @@ function openModal(id){document.getElementById(id).classList.remove('hidden');}
 function closeModal(id){document.getElementById(id).classList.add('hidden');}
 
 // ── DISCOGS ───────────────────────────────────────
-async function discogsGet(path){
-  const key=localStorage.getItem('discogs_key')||'';
-  const headers={'User-Agent':'CrateDiggerApp/1.0'};
-  if(key) headers['Authorization']=`Discogs key=${key}`;
-  const url='https://api.discogs.com'+path;
-  dbLog('GET '+path.split('?')[0], 'call');
-  dbUrl(url);
-  const res=await fetch(url,{headers});
-  if(res.status===429){
-    for(let s=30;s>0;s-=5){
-      dbLog(`⚠ Rate limit (429) — aguardando ${s}s…`,'warn');
-      await sleep(5000);
-    }
-    return discogsGet(path);
-  }
-  if(!res.ok){dbLog('✗ HTTP '+res.status,'error');throw new Error('Discogs '+res.status);}
-  return res.json();
-}
-
-// ── STEP 1: Collect candidates ────────────────────
-// Adaptive strategy based on list size.
-// Small lists (≤20): combined + individual queries
-// Large lists (>20): grouped artist queries + first 15 individual
-// Rate limit: 60/min with key = 1/s → 1100ms delay per call
 // ══════════════════════════════════════════════════════════════
 // SEARCH ENGINE — unlimited tracks, batch processing
 //
@@ -1109,7 +1082,6 @@ function importLines(lines,src){
   if(!imp.length){toast('Nenhuma faixa no arquivo','error');return;}
   applyImport(imp,src);
 }
-const MAX_TRACKS = 30;
 
 function applyImport(imp,src){
   if(tracks.some(t=>t.title.trim())){
