@@ -253,6 +253,20 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
   </div>
 </div>
 
+<!-- MODAL: YouTube -->
+<div class="modal-overlay hidden" id="modal-youtube">
+  <div class="modal">
+    <h3>YouTube API Key</h3>
+    <p>Gratuita: em <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank">Google Cloud Console</a> ative a <strong>YouTube Data API v3</strong> e crie uma <strong>Chave de API</strong> (Credenciais). Cole abaixo. Fica salva só no seu navegador.</p>
+    <label class="field-label">API Key</label>
+    <input type="text" id="modal-yt-key" placeholder="AIza…">
+    <div class="modal-btns">
+      <button class="btn-small" onclick="closeModal('modal-youtube')">Cancelar</button>
+      <button class="btn-small" onclick="saveYtKey()">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <header>
   <div class="vinyl-bg"></div>
   <div class="header-content">
@@ -293,6 +307,21 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
           </div>
           <div class="playlist-preview" id="playlist-preview"></div>
         </div>
+
+        <hr class="div">
+        <div class="panel-title">▸ Importar do YouTube</div>
+        <div class="sp-row">
+          <input type="text" id="yt-url" placeholder="https://youtube.com/watch?v=…">
+          <button class="btn-green" id="btn-load-yt" onclick="loadYouTube()">OK</button>
+        </div>
+        <div style="display:flex;gap:0.4rem;margin-top:0.4rem;align-items:center">
+          <select id="yt-order" style="flex:1;font-size:0.62rem">
+            <option value="artist">Formato: Artista - Título</option>
+            <option value="title">Formato: Título - Artista</option>
+          </select>
+          <button class="btn-small" id="yt-key-btn" onclick="openModal('modal-youtube')">API Key</button>
+        </div>
+        <div class="api-note" id="yt-status">Lê a descrição e os comentários do vídeo e extrai linhas “Artista - Título”.</div>
 
         <hr class="div">
         <div class="panel-title">▸ Importar Arquivo</div>
@@ -1164,6 +1193,73 @@ async function getSpotifyToken(){
   localStorage.setItem('sp_access_token', spotifyToken);
   localStorage.setItem('sp_token_expiry', spotifyTokenExpiry);
   return spotifyToken;
+}
+
+// ── YOUTUBE ───────────────────────────────────────
+function saveYtKey(){
+  const k=document.getElementById('modal-yt-key').value.trim();
+  if(!k){toast('Cole a API Key','error');return;}
+  localStorage.setItem('yt_key',k);closeModal('modal-youtube');toast('✓ YouTube key salva!','success');
+}
+function ytId(u){
+  const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);
+  if(m)return m[1];
+  return /^[A-Za-z0-9_-]{11}$/.test(u)?u:null;
+}
+function parseSetlist(text,artistFirst){
+  const out=[];
+  for(const raw of text.split(/\r?\n/)){
+    let l=raw.trim();
+    if(!l||l.length>140||/https?:\/\//i.test(l))continue;
+    l=l.replace(/^[\(\[]?\d{1,2}:\d{2}(?::\d{2})?[\)\]]?\s*[-–—.:)]*\s*/,'');
+    l=l.replace(/\s*[\(\[]?\d{1,2}:\d{2}(?::\d{2})?[\)\]]?\s*$/,'');
+    l=l.replace(/^(?:\d{1,3}\s*[.)]\s*|\d{1,3}\s+-\s+|[-•*▪►▶→]+\s*)/,'');
+    l=l.replace(/^["“]+|["”]+$/g,'').trim();
+    const m=l.match(/^(.{2,}?)\s+[-–—]\s+(.{2,})$/)||l.match(/^(.{2,}?)\s*[–—]\s*(.{2,})$/);
+    if(!m)continue;
+    const a=m[1].trim(), b=m[2].trim();
+    out.push(artistFirst?{artist:a,title:b}:{title:a,artist:b});
+  }
+  return out;
+}
+async function loadYouTube(){
+  const st=document.getElementById('yt-status'), btn=document.getElementById('btn-load-yt');
+  const key=localStorage.getItem('yt_key');
+  if(!key){openModal('modal-youtube');toast('Configure a API Key do YouTube','error');return;}
+  const id=ytId(document.getElementById('yt-url').value.trim());
+  if(!id){toast('Link do YouTube inválido','error');return;}
+  const artistFirst=document.getElementById('yt-order').value==='artist';
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';
+  try{
+    st.textContent='Lendo descrição…';
+    const r=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${encodeURIComponent(key)}`);
+    const d=await r.json();
+    if(d.error)throw new Error('YouTube: '+d.error.message);
+    if(!d.items||!d.items.length)throw new Error('Vídeo não encontrado');
+    const sn=d.items[0].snippet;
+    const descList=parseSetlist(sn.description||'',artistFirst);
+    dbLog('YouTube "'+sn.title+'": '+descList.length+' linhas na descrição','info');
+    let best={src:'descrição',list:descList};
+    st.textContent='Lendo comentários…';
+    try{
+      const cr=await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${id}&maxResults=100&order=relevance&textFormat=plainText&key=${encodeURIComponent(key)}`);
+      const cd=await cr.json();
+      if(cd.error){dbLog('Comentários indisponíveis: '+cd.error.message,'warn');}
+      else for(const it of (cd.items||[])){
+        const txt=it.snippet.topLevelComment.snippet.textDisplay||'';
+        const l=parseSetlist(txt,artistFirst);
+        if(l.length>best.list.length)best={src:'comentário de '+(it.snippet.topLevelComment.snippet.authorDisplayName||'?'),list:l};
+      }
+    }catch(e){dbLog('Erro nos comentários: '+e.message,'warn');}
+    if(best.list.length<3){
+      st.textContent='Nenhuma lista encontrada (descrição ou comentários). Cole o texto manualmente num .txt e importe.';
+      toast('Nenhum setlist encontrado nesse vídeo','error');
+    }else{
+      st.textContent='Fonte: '+best.src+' — '+best.list.length+' faixas';
+      applyImport(best.list,'YouTube');
+    }
+  }catch(e){st.textContent=e.message;toast(e.message,'error');}
+  finally{btn.disabled=false;btn.textContent='OK';}
 }
 
 async function loadSpotifyPlaylist(){
