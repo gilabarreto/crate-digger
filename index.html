@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Crate Digger — Discogs Release Finder — 19:55:02</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -257,6 +259,22 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
         </div>
 
         <hr class="div">
+        <div class="panel-title">▸ Importar Arquivo</div>
+        <div class="import-row">
+          <button class="btn-import" onclick="document.getElementById('file-txt').click()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            .txt / .docx
+          </button>
+          <button class="btn-import" onclick="document.getElementById('file-xls').click()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            .xlsx / .csv
+          </button>
+        </div>
+        <input type="file" id="file-txt" accept=".txt,.doc,.docx" style="display:none" onchange="handleTextFile(this)">
+        <input type="file" id="file-xls" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelFile(this)">
+        <div class="drop-zone" id="drop-zone">Arraste aqui · .txt · .docx · .xlsx · .csv</div>
+
+        <hr class="div">
         <div class="panel-title">▸ Lista de Músicas</div>
         <div class="track-count" id="track-count">0 músicas</div>
         <div class="track-list" id="track-list"></div>
@@ -361,6 +379,7 @@ function init() {
   addTrack('People Are Strange','Echo & The Bunnymen');
   addTrack('Good Times','INXS');
   renderTracks();
+  initDrop();
   updateAuthUI();
 }
 
@@ -754,6 +773,71 @@ function renderResults(groups,totalInput){
 function togglePressings(el){
   el.nextElementSibling.classList.toggle('open');
   el.textContent=el.textContent.replace(/^[▸▾]/,el.nextElementSibling.classList.contains('open')?'▾':'▸');
+}
+
+// ── FILE IMPORT ───────────────────────────────────
+function initDrop(){
+  const z=document.getElementById('drop-zone');
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('drag-over');});
+  z.addEventListener('dragleave',()=>z.classList.remove('drag-over'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)routeFile(f);});
+}
+function routeFile(f){
+  const n=f.name.toLowerCase();
+  if(n.endsWith('.txt'))parseTxt(f);
+  else if(n.endsWith('.docx')||n.endsWith('.doc'))parseDocx(f);
+  else if(n.endsWith('.xlsx')||n.endsWith('.xls')||n.endsWith('.csv'))parseExcel(f);
+  else toast('Formato não suportado','error');
+}
+function handleTextFile(inp){const f=inp.files[0];if(f){routeFile(f);inp.value='';}}
+function handleExcelFile(inp){const f=inp.files[0];if(f){routeFile(f);inp.value='';}}
+function parseTxt(f){const r=new FileReader();r.onload=e=>importLines(e.target.result.split(/\r?\n/),f.name);r.readAsText(f,'UTF-8');}
+function parseDocx(f){const r=new FileReader();r.onload=e=>mammoth.extractRawText({arrayBuffer:e.target.result}).then(res=>importLines(res.value.split(/\r?\n/),f.name)).catch(()=>toast('Erro .docx','error'));r.readAsArrayBuffer(f);}
+function parseExcel(f){
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(!rows.length){toast('Planilha vazia','error');return;}
+      const hdr=(rows[0]||[]).map(c=>normalize(String(c)));
+      const tIdx=hdr.findIndex(c=>['titulo','title','track','faixa','musica','nome'].some(k=>c.includes(k)));
+      const aIdx=hdr.findIndex(c=>['artista','artist','banda','interprete','performer'].some(k=>c.includes(k)));
+      const start=tIdx>=0?1:0;
+      const imp=[];
+      for(let i=start;i<rows.length;i++){
+        const row=rows[i];if(!row||!row.length)continue;
+        const title=String(tIdx>=0?row[tIdx]:row[0]||'').trim();
+        const artist=String(aIdx>=0?row[aIdx]:(row[1]||'')).trim();
+        if(title)imp.push({title,artist});
+      }
+      if(!imp.length){toast('Nenhuma faixa na planilha','error');return;}
+      applyImport(imp,f.name);
+    }catch(err){toast('Erro planilha: '+err.message,'error');}
+  };
+  r.readAsArrayBuffer(f);
+}
+function importLines(lines,src){
+  const imp=[];
+  for(let line of lines){
+    line=line.trim().replace(/^\d+[\.\)\-]\s*/,'').trim();
+    if(!line||line.length<2)continue;
+    const m=line.match(/^(.+?)\s*[-–—|\/]\s*(.+)$/);
+    if(m)imp.push({title:m[1].trim(),artist:m[2].trim()});
+    else imp.push({title:line,artist:''});
+  }
+  if(!imp.length){toast('Nenhuma faixa no arquivo','error');return;}
+  applyImport(imp,src);
+}
+function applyImport(imp,src){
+  if(tracks.some(t=>t.title.trim())){
+    if(!confirm(`${imp.length} faixa(s) de "${src}".\nSUBSTITUIR a lista? (Cancelar = adicionar)`)){}
+    else tracks=[];
+  }else{tracks=[];}
+  imp.forEach(t=>addTrack(t.title,t.artist));
+  renderTracks();
+  toast(`✓ ${imp.length} faixa(s) importadas`,'success');
 }
 
 // ── AUTH UI ───────────────────────────────────────
