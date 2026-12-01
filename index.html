@@ -223,9 +223,9 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
     <p>
       Crie um app gratuito em <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a>:<br>
       ① <strong>Create app</strong> → preencha nome e descrição<br>
-      ② Em <strong>Redirect URIs</strong> coloque qualquer coisa (ex: <code style="color:var(--gold);font-size:0.63rem">http://localhost</code>)<br>
+      ② Em <strong>Redirect URIs</strong> coloque o endereço mostrado em “Criar Playlist no Spotify” (<code id="sp-redirect-uri-modal" style="color:var(--gold);font-size:0.63rem;word-break:break-all"></code>). Para só ler playlists, qualquer URI aceita pelo Spotify serve (ex: <code style="color:var(--gold);font-size:0.63rem">myapp://callback</code>)<br>
       ③ Copie o <strong>Client ID</strong> e o <strong>Client Secret</strong><br><br>
-      As credenciais ficam salvas só no seu navegador.
+      As credenciais ficam salvas só neste navegador. Não use em computador compartilhado.
     </p>
     <label class="field-label">Client ID</label>
     <input type="text" id="modal-sp-client-id" placeholder="1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d">
@@ -1289,8 +1289,7 @@ async function getUserToken(){
   }catch(e){return null;}
 }
 async function handleSpotifyCallback(){
-  const el=document.getElementById('sp-redirect-uri');
-  if(el)el.textContent=SP_REDIRECT();
+  for(const id of ['sp-redirect-uri','sp-redirect-uri-modal']){const el=document.getElementById(id);if(el)el.textContent=SP_REDIRECT();}
   const q=new URLSearchParams(location.search);
   const code=q.get('code'), err=q.get('error');
   if(!code&&!err)return;
