@@ -1433,8 +1433,16 @@ async function loadSpotifyPlaylist(){
     const meta=await(await fetch(`https://api.spotify.com/v1/playlists/${pid}?fields=name,owner.display_name,images`,{headers:h})).json();
     if(meta.status===401)throw new Error('Sessão expirada. Reconecte o Spotify.');
     const all=[];
-    let next=`https://api.spotify.com/v1/playlists/${pid}/tracks?limit=100&fields=next,items(track(name,artists(name)))`;
-    while(next){const r=await fetch(next,{headers:h});const d=await r.json();(d.items||[]).forEach(i=>{if(i.track?.name)all.push({title:i.track.name,artist:(i.track.artists||[]).map(a=>a.name).join(', ')});});next=d.next||null;}
+    let next=`https://api.spotify.com/v1/playlists/${pid}/items?limit=100`;
+    let triedOld=false;
+    while(next){
+      let r=await fetch(next,{headers:h});
+      if(!r.ok&&!triedOld&&!all.length){triedOld=true;next=`https://api.spotify.com/v1/playlists/${pid}/tracks?limit=100`;r=await fetch(next,{headers:h});}
+      const d=await r.json();
+      if(d.error)throw new Error('Spotify: '+(d.error.message||r.status)+' (playlists de terceiros podem exigir ser dono/colaborador)');
+      (d.items||[]).forEach(i=>{const tr=i.item||i.track;if(tr&&tr.name)all.push({title:tr.name,artist:(tr.artists||[]).map(a=>a.name).join(', ')});});
+      next=d.next||null;
+    }
     if(!all.length)throw new Error('Playlist vazia');
     const prev=document.getElementById('playlist-preview');
     const img=meta.images?.[0]?.url?`<img class="playlist-cover" src="${esc(meta.images[0].url)}" alt="">`:'';
