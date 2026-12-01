@@ -741,6 +741,12 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
   let bestMatchCount = 0;
   let processed = 0;
 
+  // Title words of multi-hit releases; a 1-hit release sharing none is skipped
+  const multiHitWords = new Set();
+  for (const [,m] of candidateMap) {
+    if (m.hits > 1 && m.title) normalize(m.title).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3).forEach(w=>multiHitWords.add(w));
+  }
+
   // Split into batches
   const batches = [];
   for (let i = 0; i < ids.length; i += BATCH_SIZE_S2)
@@ -761,10 +767,6 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
       // Skip: 1-hit releases once we already have a release with 2+ matches
       if (meta.hits === 1 && bestMatchCount >= 2) {
         const titleWords = normalize(meta.title||'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
-        const multiHitWords = new Set();
-        for (const [,m] of candidateMap) {
-          if (m.hits > 1 && m.title) normalize(m.title).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3).forEach(w=>multiHitWords.add(w));
-        }
         if (!titleWords.some(w => multiHitWords.has(w))) {
           dbLog(`[${processed}/${ids.length}] #${id} (1h) — pulado`, 'warn');
           continue;
