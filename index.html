@@ -337,6 +337,10 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 
         <button class="btn-search" id="btn-search" onclick="runSearch(false)">⌕ Buscar</button>
         <button class="btn-covers" id="btn-covers" onclick="runSearch(true)">⊕ Incluir Covers e Parciais</button>
+        <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
+          <button class="btn-small" id="btn-pause" onclick="setPaused(!_searchPaused)" style="display:none;flex:1">⏸ Pausar</button>
+          <button class="btn-small" id="btn-abort" onclick="abortSearch()" style="display:none;color:var(--red);border-color:var(--red);flex:1">✕ Parar</button>
+        </div>
         <div class="api-note">
           Consumer Key do Discogs <strong style="color:var(--cream)">obrigatória</strong> para listas longas.<br>
           Gratuita em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a>
@@ -428,7 +432,9 @@ function addTrack(title='',artist='') { tracks.push({id:Date.now()+Math.random()
 function removeTrack(id) { tracks=tracks.filter(t=>t.id!==id); renderTracks(); }
 function renderTracks() {
   const list=document.getElementById('track-list');
-  document.getElementById('track-count').textContent=tracks.length+' música'+(tracks.length!==1?'s':'');
+  const _tc=document.getElementById('track-count');
+  _tc.textContent=tracks.length+' música'+(tracks.length!==1?'s':'');
+  _tc.style.color='var(--muted)';
   list.innerHTML='';
   tracks.forEach(t=>{
     const row=document.createElement('div'); row.className='track-row';
@@ -478,177 +484,335 @@ async function discogsGet(path){
   dbUrl(url);
   const res=await fetch(url,{headers});
   if(res.status===429){
-    dbLog('⚠ Rate limit — aguardando 3s…','warn');
-    await sleep(3000);return discogsGet(path);
+    for(let s=30;s>0;s-=5){
+      dbLog(`⚠ Rate limit (429) — aguardando ${s}s…`,'warn');
+      await sleep(5000);
+    }
+    return discogsGet(path);
   }
   if(!res.ok){dbLog('✗ HTTP '+res.status,'error');throw new Error('Discogs '+res.status);}
   return res.json();
 }
 
 // ── STEP 1: Collect candidates ────────────────────
-// Strategy: combined queries (all artists together) surface
-// VA/compilation releases that individual track searches miss.
-async function step1_findCandidates(validTracks){
-  const hitMap=new Map();
-  const addHit=(r,label)=>{
-    if(!r.id) return;
-    const ex=hitMap.get(r.id);
-    if(ex){if(!ex.q.includes(label)){ex.hits++;ex.q.push(label);}}
-    else hitMap.set(r.id,{hits:1,q:[label],title:r.title||'',year:r.year||'',thumb:r.thumb||r.cover_image||''});
-  };
-  const doQ=async(label,q,n=10)=>{
-    const sizeBefore=hitMap.size;
-    try{
-      const d=await discogsGet(`/database/search?q=${encodeURIComponent(q)}&type=release&per_page=${n}`);
-      const results=d.results||[];
-      const newOnes=results.filter(r=>r.id&&!hitMap.has(r.id)).length;
-      dbLog(`  [${label}] "${q.slice(0,50)}" → ${results.length} resultado(s), ${newOnes} novo(s)`, results.length?'ok':'warn');
-      results.forEach(r=>addHit(r,label));
-    }catch(e){dbLog(`  ✗ [${label}]: ${e.message}`,'error');}
+// Adaptive strategy based on list size.
+// Small lists (≤20): combined + individual queries
+// Large lists (>20): grouped artist queries + first 15 individual
+// Rate limit: 60/min with key = 1/s → 1100ms delay per call
+// ══════════════════════════════════════════════════════════════
+// SEARCH ENGINE — unlimited tracks, batch processing
+//
+// Architecture:
+//   STEP 1 (search): process tracks in batches of 10
+//     → 1 call/track + up to 5 artist-group calls per batch
+//     → pause BATCH_PAUSE_S seconds between batches
+//     → accumulates candidateMap (releaseId → hit count)
+//
+//   STEP 2 (detail): fetch release details in batches of 8
+//     → 1 call/release, 1.5s between calls
+//     → pause BATCH_PAUSE_S seconds between batches
+//     → scores each release against the FULL track list
+//
+// Rate limit (with Consumer Key): 60 req/min
+//   Per batch: ~10 calls × 1.2s = 12s elapsed → 50 req/min ✓
+//   Batch pause: 15s → full reset before next batch ✓
+// ══════════════════════════════════════════════════════════════
+
+// ── Shared state for pause/resume ────────────────────────────
+let _searchPaused  = false;
+let _searchAborted = false;
+let _errorCount    = 0;
+const MAX_ERRORS   = 5;       // abort after this many consecutive errors
+const CALL_DELAY   = 1200;    // ms between individual API calls
+const BATCH_SIZE_S1 = 10;     // tracks per batch in step 1
+const BATCH_SIZE_S2 = 8;      // releases per batch in step 2
+const BATCH_PAUSE_S = 15;     // seconds to pause between batches
+
+function setPaused(v) {
+  _searchPaused = v;
+  const btn = document.getElementById('btn-pause');
+  if (btn) btn.textContent = v ? '▶ Continuar' : '⏸ Pausar';
+}
+
+async function waitIfPaused(label='') {
+  while (_searchPaused && !_searchAborted) {
+    if(label) setProgress(-1, `⏸ Pausado — ${label}`);
     await sleep(500);
+  }
+}
+
+// ── Discogs API call with full error handling ─────────────────
+async function discogsCall(path) {
+  await waitIfPaused(path.split('?')[0]);
+  if (_searchAborted) throw new Error('ABORTED');
+
+  const key = localStorage.getItem('discogs_key') || '';
+  const url  = 'https://api.discogs.com' + path;
+  const headers = { 'User-Agent': 'CrateDiggerApp/1.0' };
+  if (key) headers['Authorization'] = `Discogs key=${key}`;
+
+  dbLog('GET ' + path.split('?')[0], 'call');
+  dbUrl(url);
+
+  let attempts = 0;
+  while (attempts < 3) {
+    try {
+      const res = await fetch(url, { headers });
+
+      if (res.status === 429) {
+        // Hard rate limit — wait 30s with countdown
+        for (let s = 30; s > 0; s -= 5) {
+          dbLog(`⚠ Rate limit (429) — aguardando ${s}s…`, 'warn');
+          setProgress(-1, `Rate limit — aguardando ${s}s…`);
+          await sleep(5000);
+        }
+        attempts++;
+        continue;
+      }
+
+      if (res.status === 503 || res.status === 504) {
+        dbLog(`⚠ Servidor indisponível (${res.status}) — tentando novamente em 10s`, 'warn');
+        await sleep(10000);
+        attempts++;
+        continue;
+      }
+
+      if (!res.ok) {
+        dbLog(`✗ HTTP ${res.status} — ${path.split('?')[0]}`, 'error');
+        throw new Error('HTTP ' + res.status);
+      }
+
+      _errorCount = 0; // reset on success
+      return await res.json();
+
+    } catch(e) {
+      if (e.message === 'ABORTED') throw e;
+      if (e.message.includes('fetch') || e.message.includes('network') || e.message.toLowerCase().includes('failed')) {
+        _errorCount++;
+        dbLog(`✗ Erro de rede (${_errorCount}/${MAX_ERRORS}): ${e.message}`, 'error');
+        if (_errorCount >= MAX_ERRORS) throw new Error(`ABORT: ${MAX_ERRORS} erros consecutivos`);
+        await sleep(8000);
+        attempts++;
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw new Error('Máximo de tentativas atingido: ' + path);
+}
+
+// ── Batch pause countdown ─────────────────────────────────────
+async function batchPause(label) {
+  for (let s = BATCH_PAUSE_S; s > 0; s--) {
+    if (_searchAborted) return;
+    await waitIfPaused(label);
+    dbLog(`⏱ Pausa entre lotes: ${s}s (${label})`, 'warn');
+    setProgress(-1, `⏱ Aguardando ${s}s — ${label}`);
+    await sleep(1000);
+  }
+}
+
+// ── Strip accents for Discogs queries ────────────────────────
+const stripAccents = s => (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+// ══════════════════════════════════════════════════════════════
+// STEP 1 — Collect candidate release IDs
+// Processes tracks in batches of BATCH_SIZE_S1.
+// Each batch: up to 3 artist-group queries + 1 per track.
+// ══════════════════════════════════════════════════════════════
+async function step1_findCandidates(validTracks) {
+  dbSep();
+  dbLog('PASSO 1 — Coletando candidatos', 'info');
+  dbLog(`${validTracks.length} faixa(s) · lotes de ${BATCH_SIZE_S1}`, 'info');
+  dbSep();
+
+  const hitMap = new Map();
+
+  const addHit = (r, label) => {
+    if (!r.id) return;
+    const ex = hitMap.get(r.id);
+    if (ex) { if (!ex.q.includes(label)) { ex.hits++; ex.q.push(label); } }
+    else hitMap.set(r.id, { hits:1, q:[label], title:r.title||'', year:r.year||'', thumb:r.thumb||r.cover_image||'' });
   };
 
-  setProgress(0.05,'Buscando combinações…');
-  dbSep();
-  dbLog('PASSO 1 — Coletando candidatos','info');
-  dbSep();
+  const doSearch = async (label, q, n=5) => {
+    if (_searchAborted) return;
+    await waitIfPaused(label);
+    const qc = stripAccents(q);
+    try {
+      const d = await discogsCall(`/database/search?q=${encodeURIComponent(qc)}&type=release&per_page=${n}`);
+      const results = d.results || [];
+      const newOnes = results.filter(r => r.id && !hitMap.has(r.id)).length;
+      dbLog(`  [${label}] "${qc.slice(0,50)}" → ${results.length} res, ${newOnes} novo(s)`, results.length ? 'ok' : 'warn');
+      results.forEach(r => addHit(r, label));
+    } catch(e) {
+      if (e.message === 'ABORTED' || e.message.startsWith('ABORT')) throw e;
+      dbLog(`  ✗ [${label}]: ${e.message}`, 'error');
+    }
+    await sleep(CALL_DELAY);
+  };
 
-  // Combined queries first — these find VA/soundtrack releases
-  const artists=validTracks.map(t=>t.artist).filter(Boolean);
-  const titles =validTracks.map(t=>t.title).filter(Boolean);
-  const uniqueArtists=[...new Set(artists)];
-  const uniqueTitles =[...new Set(titles)];
+  // Split tracks into batches
+  const batches = [];
+  for (let i = 0; i < validTracks.length; i += BATCH_SIZE_S1)
+    batches.push(validTracks.slice(i, i + BATCH_SIZE_S1));
 
-  if(uniqueArtists.length>1){
-    dbLog('[COMBINADAS] artistas+títulos juntos','info');
-    await doQ('artistas',uniqueArtists.join(' '),10);
-    await doQ('titulos', uniqueTitles.join(' '),10);
+  for (let bi = 0; bi < batches.length; bi++) {
+    if (_searchAborted) break;
+    const batch = batches[bi];
+    const bLabel = `lote ${bi+1}/${batches.length}`;
+    dbLog(`── ${bLabel.toUpperCase()} (faixas ${bi*BATCH_SIZE_S1+1}–${Math.min((bi+1)*BATCH_SIZE_S1, validTracks.length)}) ──`, 'info');
+
+    // Artist-group queries — up to 3 per batch, groups of 3 artists
+    const batchArtists = [...new Set(batch.map(t=>t.artist).filter(Boolean))];
+    const G = 3;
+    let groupCount = 0;
+    for (let g = 0; g < batchArtists.length && groupCount < 3; g += G) {
+      const group = batchArtists.slice(g, g+G);
+      if (group.length >= 2) {
+        await doSearch(`g${bi+1}.${groupCount+1}`, group.join(' '), 10);
+        groupCount++;
+      }
+    }
+
+    // Individual track queries
+    for (let ti = 0; ti < batch.length; ti++) {
+      if (_searchAborted) break;
+      const inp = batch[ti];
+      const globalIdx = bi * BATCH_SIZE_S1 + ti + 1;
+      setProgress(globalIdx / validTracks.length * 0.45, `P1 ${globalIdx}/${validTracks.length}: "${inp.title}"…`);
+      dbLog(`[${globalIdx}] "${inp.title}" — "${inp.artist}"`, 'info');
+      const q = [inp.title, inp.artist].filter(Boolean).join(' ');
+      await doSearch(`t${globalIdx}`, q, 5);
+    }
+
+    // Pause between batches (except after the last one)
+    if (bi < batches.length - 1) {
+      await batchPause(`antes do lote ${bi+2}`);
+    }
   }
 
-  // Individual per-track queries
-  for(let i=0;i<validTracks.length;i++){
-    const inp=validTracks[i];
-    setProgress(0.1+(i/validTracks.length)*0.4,`Buscando (${i+1}/${validTracks.length}): "${inp.title}"…`);
-    dbLog(`[${i+1}] "${inp.title}" — "${inp.artist}"`, 'info');
-    const q=[inp.title,inp.artist].filter(Boolean).join(' ');
-    await doQ(`titulo+artista`,q,5);
-    await doQ(`titulo`,inp.title,10);
-  }
+  // Sort: multi-hit first, then single-hit
+  const sorted = [...hitMap.entries()].sort((a,b) => b[1].hits - a[1].hits);
+  const multiHit  = sorted.filter(([,v]) => v.hits > 1);
+  const singleHit = sorted.filter(([,v]) => v.hits === 1);
 
-  // Sort by hits DESC, multi-hit first
-  const sorted=[...hitMap.entries()].sort((a,b)=>b[1].hits-a[1].hits);
-  const multiHit=sorted.filter(([,v])=>v.hits>1);
-  const singleHit=sorted.filter(([,v])=>v.hits===1);
-  const MAX=30;
-  const combined=[...multiHit,...singleHit].slice(0,MAX);
+  // Cap candidates: more tracks → more candidates allowed
+  const MAX_CANDS = Math.min(10 + Math.floor(validTracks.length * 1.5), 120);
+  const combined  = [...multiHit, ...singleHit].slice(0, MAX_CANDS);
 
   dbSep();
-  dbLog(`PASSO 1 concluído — ${sorted.length} únicos, ${multiHit.length} multi-hit`,'info');
-  multiHit.slice(0,10).forEach(([id,meta])=>dbLog(`  ★ #${id} (${meta.hits}h) — ${meta.title}`,'ok'));
-  if(sorted.length>MAX) dbLog(`⚠ Limitado a ${MAX} de ${sorted.length}`,'warn');
+  dbLog(`PASSO 1 concluído — ${sorted.length} únicos, ${multiHit.length} multi-hit, ${combined.length} selecionados`, 'info');
+  multiHit.slice(0,8).forEach(([id,meta]) => dbLog(`  ★ #${id} (${meta.hits}h) — ${meta.title}`, 'ok'));
+  if (sorted.length > MAX_CANDS) dbLog(`⚠ Limitado a ${MAX_CANDS} de ${sorted.length}`, 'warn');
   dbSep();
 
-  const result=new Map();
-  combined.forEach(([id,meta])=>result.set(id,meta));
+  const result = new Map();
+  combined.forEach(([id,meta]) => result.set(id, meta));
   return result;
 }
 
-// ── STEP 2: Fetch tracklist + score ───────────────
-async function step2_fetchAndScore(candidateMap,validTracks,fuzzy){
-  const weights=getWeights();
-  const ids=[...candidateMap.keys()];
-  const releaseMap=new Map();
+// ══════════════════════════════════════════════════════════════
+// STEP 2 — Fetch tracklists and score against full track list
+// Processes releases in batches of BATCH_SIZE_S2.
+// ══════════════════════════════════════════════════════════════
+async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
+  const weights = getWeights();
+  const ids = [...candidateMap.keys()];
+  const releaseMap = new Map();
 
-  dbLog('PASSO 2 — Buscando tracklists','info');
+  dbLog('PASSO 2 — Buscando tracklists', 'info');
+  dbLog(`${ids.length} release(s) · lotes de ${BATCH_SIZE_S2}`, 'info');
   dbSep();
-
-  // Collect the significant words from multi-hit release titles.
-  // We use these to decide if a 1-hit release might still be relevant.
-  const multiHitTitleWords = new Set();
-  for(const [id, meta] of candidateMap){
-    if(meta.hits > 1 && meta.title){
-      normalize(meta.title).replace(/[^a-z0-9 ]/g,' ').split(' ')
-        .filter(w => w.length > 3)  // skip short words like "the", "a", "of"
-        .forEach(w => multiHitTitleWords.add(w));
-    }
-  }
 
   let bestMatchCount = 0;
+  let processed = 0;
 
-  for(let i=0;i<ids.length;i++){
-    const id=ids[i], meta=candidateMap.get(id);
-    setProgress(0.5+(i/ids.length)*0.48,`Tracklist (${i+1}/${ids.length})…`);
+  // Split into batches
+  const batches = [];
+  for (let i = 0; i < ids.length; i += BATCH_SIZE_S2)
+    batches.push(ids.slice(i, i + BATCH_SIZE_S2));
 
-    // For 1-hit candidates: skip only if their title shares NO significant
-    // words with the multi-hit releases we've already seen.
-    // This keeps Lost Boys soundtrack editions while skipping unrelated singles.
-    if(meta.hits === 1 && bestMatchCount >= 2){
-      const titleWords = normalize(meta.title||'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
-      const hasOverlap = titleWords.some(w => multiHitTitleWords.has(w));
-      if(!hasOverlap){
-        dbLog(`[${i+1}/${ids.length}] #${id} (1h) — pulado (sem overlap com top resultados)`,'warn');
-        continue;
-      }
-    }
+  for (let bi = 0; bi < batches.length; bi++) {
+    if (_searchAborted) break;
+    const batch = batches[bi];
+    dbLog(`── LOTE ${bi+1}/${batches.length} (releases ${bi*BATCH_SIZE_S2+1}–${Math.min((bi+1)*BATCH_SIZE_S2, ids.length)}) ──`, 'info');
 
-    dbLog(`[${i+1}/${ids.length}] #${id} (${meta.hits}h) — ${meta.title||'?'}`,'call');
-    try{
-      const d=await discogsGet(`/releases/${id}`);
-      const artists=(d.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).filter(Boolean).join(', ');
-      const tracklist=(d.tracklist||[]).filter(rt=>rt.type_!=='heading'&&(rt.title||'').trim());
-      const cover=(d.images||[])[0]?.uri150||(d.images||[])[0]?.uri||meta.thumb||'';
-      dbLog(`  → "${d.title}" · ${artists} · ${tracklist.length} faixa(s)`,'ok');
-      const matches=[];
-      for(const inp of validTracks){
-        for(const rt of tracklist){
-          const rtA=(rt.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).join(', ')||artists;
-          const mt=matchType(inp,rt.title||'',rtA,fuzzy);
-          if(mt&&!matches.some(m=>normalize(m.inputTitle)===normalize(inp.title)&&normalize(m.releaseTrack)===normalize(rt.title||''))){
-            matches.push({inputTitle:inp.title,inputArtist:inp.artist,releaseTrack:rt.title||'',releaseArtist:rtA,type:mt});
-            dbLog(`    ✓ ${mt.toUpperCase()}: "${inp.title}" ↔ "${rt.title}"`,'match');
-          }
+    for (let ri = 0; ri < batch.length; ri++) {
+      if (_searchAborted) break;
+      const id   = batch[ri];
+      const meta = candidateMap.get(id);
+      processed++;
+      setProgress(0.45 + (processed / ids.length) * 0.5, `P2 ${processed}/${ids.length}: #${id}…`);
+
+      // Skip: 1-hit releases once we already have a release with 2+ matches
+      if (meta.hits === 1 && bestMatchCount >= 2) {
+        const titleWords = normalize(meta.title||'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
+        const multiHitWords = new Set();
+        for (const [,m] of candidateMap) {
+          if (m.hits > 1 && m.title) normalize(m.title).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3).forEach(w=>multiHitWords.add(w));
+        }
+        if (!titleWords.some(w => multiHitWords.has(w))) {
+          dbLog(`[${processed}/${ids.length}] #${id} (1h) — pulado`, 'warn');
+          continue;
         }
       }
-      if(!matches.length) dbLog('  → sem match','warn');
-      if(matches.length > bestMatchCount) bestMatchCount = matches.length;
-      releaseMap.set(id,{
-        id,cover,
-        title:   d.title||meta.title,
-        artists,
-        year:    d.year||meta.year,
-        formats: d.formats||[],
-        matches,
-        score:   matches.reduce((s,m)=>s+(weights[m.type]||0),0),
-      });
-    }catch(e){dbLog(`  ✗ ${e.message}`,'error');}
-    await sleep(600);
+
+      dbLog(`[${processed}/${ids.length}] #${id} (${meta.hits}h) — ${meta.title||'?'}`, 'call');
+      try {
+        await waitIfPaused(`release #${id}`);
+        const d = await discogsCall(`/releases/${id}`);
+        const artists  = (d.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).filter(Boolean).join(', ');
+        const tracklist = (d.tracklist||[]).filter(rt=>rt.type_!=='heading'&&(rt.title||'').trim());
+        const cover    = (d.images||[])[0]?.uri150 || (d.images||[])[0]?.uri || meta.thumb || '';
+        dbLog(`  → "${d.title}" · ${artists} · ${tracklist.length} faixa(s)`, 'ok');
+
+        const matches = [];
+        for (const inp of validTracks) {
+          for (const rt of tracklist) {
+            const rtA = (rt.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).join(', ') || artists;
+            const mt  = matchType(inp, rt.title||'', rtA, fuzzy);
+            if (mt && !matches.some(m => normalize(m.inputTitle)===normalize(inp.title) && normalize(m.releaseTrack)===normalize(rt.title||''))) {
+              matches.push({ inputTitle:inp.title, inputArtist:inp.artist, releaseTrack:rt.title||'', releaseArtist:rtA, type:mt });
+              dbLog(`    ✓ ${mt.toUpperCase()}: "${inp.title}" ↔ "${rt.title}"`, 'match');
+            }
+          }
+        }
+        if (!matches.length) dbLog('  → sem match', 'warn');
+        if (matches.length > bestMatchCount) bestMatchCount = matches.length;
+
+        releaseMap.set(id, {
+          id, cover,
+          title:   d.title || meta.title,
+          artists,
+          year:    d.year  || meta.year,
+          formats: d.formats || [],
+          matches,
+          score: matches.reduce((s,m) => s + (weights[m.type]||0), 0),
+        });
+
+      } catch(e) {
+        if (e.message === 'ABORTED' || e.message.startsWith('ABORT')) throw e;
+        dbLog(`  ✗ ${e.message}`, 'error');
+      }
+      await sleep(1500);
+    }
+
+    // Pause between batches (except after the last one)
+    if (bi < batches.length - 1) {
+      await batchPause(`antes do lote ${bi+2} de releases`);
+    }
   }
 
   dbSep();
-  dbLog('PASSO 2 concluído','info');
+  dbLog('PASSO 2 concluído', 'info');
   return releaseMap;
 }
 
 // ── GROUP PRESSINGS ───────────────────────────────
-// Multiple releases of the same album (different pressings/editions)
-// are grouped by normalized title so we show one card per album,
-// with a collapsible list of individual pressings.
 function groupByAlbum(releases){
   const groups=new Map();
   for(const rel of releases){
-    // Normalize title very aggressively so that punctuation and subtitle
-    // variants of the same album collapse to one group:
-    // "The Lost Boys - Original Motion Picture Soundtrack"
-    // "The Lost Boys (Original Motion Picture Soundtrack)"
-    // "The Lost Boys: OST" → all become "the lost boys ..."
-    // Build a stable group key:
-    // 1. normalize & strip punctuation
-    // 2. remove very common soundtrack/compilation suffixes
-    // 3. keep only the first 5 significant words
-    // Result: "The Lost Boys - Original Motion Picture Soundtrack"
-    //     and "The Lost Boys (Original Motion Picture Soundtrack)"
-    //     and "The Lost Boys (OST)"
-    //     all → "lost boys" (after removing articles + taking core words)
     const STOP = new Set(['original','motion','picture','soundtrack','ost','compilation','remaster','reissue','deluxe','edition','volume','vol','the','a','an','of','from','and','in','on','by','at','to','for']);
     const words = normalize(rel.title).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>0&&!STOP.has(w));
     const key = words.slice(0,4).join(' ') || normalize(rel.title);
@@ -665,19 +829,26 @@ function groupByAlbum(releases){
   return [...groups.values()].sort((a,b)=>b.best.matches.length-a.best.matches.length||b.best.score-a.best.score);
 }
 
-// ── MAIN ──────────────────────────────────────────
 async function runSearch(fuzzy){
   const valid=tracks.filter(t=>t.title.trim());
   if(!valid.length){toast('Adicione ao menos uma música','error');return;}
 
   if(!localStorage.getItem('discogs_key')){
-    const go=confirm('⚠ Sem Discogs Consumer Key as buscas vão falhar após as primeiras chamadas.\n\nClique em "Discogs Key" para adicionar a sua (gratuita).\n\nContinuar mesmo assim?');
+    const go=confirm('⚠ Sem Discogs Consumer Key as buscas vão falhar.\n\nClique em "Discogs Key" para adicionar a sua (gratuita).\n\nContinuar mesmo assim?');
     if(!go) return;
   }
 
-  const btn=document.getElementById('btn-search');
-  const btnC=document.getElementById('btn-covers');
+  // Reset state
+  _searchPaused=false; _searchAborted=false; _errorCount=0;
+
+  const btn  = document.getElementById('btn-search');
+  const btnC = document.getElementById('btn-covers');
+  const btnP = document.getElementById('btn-pause');
   btn.disabled=true; btnC.classList.remove('visible');
+  if(btnP){ btnP.style.display='inline-block'; btnP.textContent='⏸ Pausar'; }
+  const btnA=document.getElementById('btn-abort');
+  if(btnA) btnA.style.display='inline-block';
+
   dbClear();
   dbLog(`Modo: ${fuzzy?'Exact+Covers+Parciais':'Somente Exact'}`, 'info');
   dbLog(`Key Discogs: ${localStorage.getItem('discogs_key')?'SIM ✓':'NÃO ⚠'}`, localStorage.getItem('discogs_key')?'ok':'warn');
@@ -689,35 +860,63 @@ async function runSearch(fuzzy){
 
   try{
     const candidateMap=await step1_findCandidates(valid);
+    if(_searchAborted){ showAborted(); return; }
     if(!candidateMap.size){
       document.getElementById('results-content').innerHTML=
-        `<div class="status-msg">Nenhum candidato encontrado.<br><small>Verifique se a Discogs Consumer Key está configurada.</small></div>`;
-      btn.disabled=false; return;
+        `<div class="status-msg">Nenhum candidato encontrado.<br><small>Verifique a Discogs Consumer Key.</small></div>`;
+      return;
     }
 
+    // Pause between steps so rate limit window recovers
+    await batchPause('início do Passo 2');
+    if(_searchAborted){ showAborted(); return; }
+
     const releaseMap=await step2_fetchAndScore(candidateMap,valid,fuzzy);
+    if(_searchAborted){ showAborted(); return; }
+
     setProgress(1,'Agrupando resultados…'); await sleep(80);
 
     const scored=[...releaseMap.values()].filter(r=>r.matches.length>0)
       .sort((a,b)=>b.matches.length-a.matches.length||b.score-a.score);
 
     dbSep();
-    const groups_preview = groupByAlbum(scored);
-    dbLog(`RESULTADO: ${scored.length} release(s) → ${groups_preview.length} grupo(s) únicos`,'info');
-    groups_preview.forEach((g,i)=>dbLog(`  #${i+1} [${g.pressings.length} prensagem(ns)] "${g.best.title}" — ${g.best.matches.length} músicas`,'match'));
+    const grps=groupByAlbum(scored);
+    dbLog(`RESULTADO: ${scored.length} release(s) → ${grps.length} álbum(ns)`,'info');
+    grps.forEach((g,i)=>dbLog(`  #${i+1} [${g.pressings.length}p] "${g.best.title}" — ${g.best.matches.length} músicas`,'match'));
 
-    const groups=groupByAlbum(scored);
-    renderResults(groups,valid.length);
+    renderResults(grps, valid.length);
     if(!fuzzy) btnC.classList.add('visible');
 
   }catch(e){
-    document.getElementById('results-content').innerHTML=`<div class="status-msg">Erro: ${esc(e.message)}</div>`;
+    if(e.message==='ABORTED'||e.message.startsWith('ABORT')){
+      showAborted(e.message);
+    } else {
+      dbLog(`ERRO FATAL: ${e.message}`,'error');
+      document.getElementById('results-content').innerHTML=`<div class="status-msg">Erro: ${esc(e.message)}</div>`;
+    }
+  }finally{
+    btn.disabled=false;
+    if(btnP) btnP.style.display='none';
+    const _ba=document.getElementById('btn-abort'); if(_ba) _ba.style.display='none';
+    setPaused(false);
   }
-  btn.disabled=false;
+}
+
+function showAborted(msg=''){
+  dbLog('🛑 Busca interrompida'+(msg?' — '+msg:''),'error');
+  document.getElementById('results-content').innerHTML=
+    `<div class="status-msg">🛑 Busca interrompida.<br><small>Clique em Buscar para recomeçar.</small></div>`;
+}
+
+function abortSearch(){
+  _searchAborted=true; _searchPaused=false;
+  setPaused(false);
+  toast('Busca interrompida.','error');
 }
 
 function setProgress(f,t){
-  const p=document.getElementById('prog'); if(p)p.style.width=Math.round(f*100)+'%';
+  const p=document.getElementById('prog');
+  if(p && f>=0) p.style.width=Math.round(f*100)+'%';
   const x=document.getElementById('prog-text'); if(x)x.textContent=t;
 }
 
@@ -870,14 +1069,17 @@ function importLines(lines,src){
   if(!imp.length){toast('Nenhuma faixa no arquivo','error');return;}
   applyImport(imp,src);
 }
+const MAX_TRACKS = 30;
+
 function applyImport(imp,src){
   if(tracks.some(t=>t.title.trim())){
     if(!confirm(`${imp.length} faixa(s) de "${src}".\nSUBSTITUIR a lista? (Cancelar = adicionar)`)){}
     else tracks=[];
   }else{tracks=[];}
+
   imp.forEach(t=>addTrack(t.title,t.artist));
   renderTracks();
-  toast(`✓ ${imp.length} faixa(s) importadas`,'success');
+  toast(`✓ ${imp.length} faixa(s) importadas de "${src}"`,'success');
 }
 
 // ── AUTH UI ───────────────────────────────────────
