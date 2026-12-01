@@ -1,0 +1,7 @@
+# Notas locais (ideias, processo, estado): ficam fora do repositório
+*.md
+
+# Versões antigas exportadas do Claude web
+discogs-finder*.html
+
+*:Zone.Identifier

@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crate Digger — Discogs Release Finder — 19:55:02</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0e0c0a; --surface: #181512; --surface2: #221e19; --groove: #2e2820;
+  --gold: #c9a84c; --gold-dim: #8a6e2f; --amber: #e8890c; --cream: #f0e8d8;
+  --muted: #7a6e60; --exact: #5ba87e; --cover: #6e8fc9; --partial: #b07dc4;
+  --red: #c95b5b; --spotify: #1DB954; --border: rgba(201,168,76,0.18);
+}
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--cream); font-family: 'DM Mono', monospace; min-height: 100vh; overflow-x: hidden; }
+body::before { content: ''; position: fixed; inset: 0; background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px); pointer-events: none; z-index: 0; }
+
+/* HEADER */
+header { position: relative; padding: 2.5rem 2rem 1.5rem; border-bottom: 1px solid var(--border); overflow: hidden; }
+.vinyl-bg { position: absolute; right: -60px; top: -60px; width: 280px; height: 280px; border-radius: 50%; background: conic-gradient(from 0deg,#1a1512,#0e0c0a,#1a1512,#0e0c0a,#1a1512,#0e0c0a,#1a1512,#0e0c0a); box-shadow: inset 0 0 60px rgba(0,0,0,0.8); opacity: 0.5; animation: spin 20s linear infinite; }
+.vinyl-bg::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: var(--gold); opacity: 0.12; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.header-content { position: relative; z-index: 1; }
+.eyebrow { font-size: 0.6rem; letter-spacing: 0.25em; color: var(--gold); text-transform: uppercase; margin-bottom: 0.4rem; }
+h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.5rem,7vw,5rem); line-height: 0.9; color: var(--cream); }
+h1 span { color: var(--gold); }
+.subtitle { font-family: 'Instrument Serif', serif; font-style: italic; font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
+
+/* LAYOUT */
+.app { max-width: 1380px; margin: 0 auto; padding: 1.5rem 2rem; position: relative; z-index: 1; }
+.grid { display: grid; grid-template-columns: 340px 1fr 300px; gap: 1.5rem; align-items: start; }
+@media(max-width:1100px) { .grid { grid-template-columns: 340px 1fr; } .debug-col { display: none; } }
+@media(max-width:720px)  { .grid { grid-template-columns: 1fr; } }
+
+/* DEBUG PANEL */
+.debug-col { position: sticky; top: 1.5rem; }
+.debug-panel { background: #080d08; border: 1px solid #162016; border-radius: 2px; overflow: hidden; display: flex; flex-direction: column; max-height: 88vh; }
+.debug-head { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.7rem; border-bottom: 1px solid #162016; flex-shrink: 0; }
+.debug-head-title { font-size: 0.6rem; color: #3a7a3a; text-transform: uppercase; letter-spacing: 0.12em; }
+.debug-actions { display: flex; gap: 0.4rem; }
+.debug-btn { background: none; border: none; color: #2a4a2a; font-family: 'DM Mono', monospace; font-size: 0.56rem; cursor: pointer; padding: 0.1rem 0.3rem; border-radius: 1px; transition: color 0.15s; }
+.debug-btn:hover { color: #5a9a5a; }
+.debug-log { flex: 1; overflow-y: auto; padding: 0.4rem 0.5rem; font-size: 0.58rem; font-family: 'DM Mono', monospace; line-height: 1.65; }
+.debug-log::-webkit-scrollbar { width: 3px; }
+.debug-log::-webkit-scrollbar-thumb { background: #162016; }
+.dl { padding: 0.08rem 0.35rem; margin-bottom: 0.06rem; border-left: 2px solid transparent; border-radius: 1px; word-break: break-all; }
+.dl.info  { color: #4a8a5a; border-color: #1a3a1a; }
+.dl.call  { color: #4a7a9a; border-color: #102030; background: rgba(16,32,48,0.4); }
+.dl.url   { color: #2a5a7a; font-size: 0.54rem; padding-left: 0.85rem; border-left: none; }
+.dl.ok    { color: #5aaa6a; border-color: #1a4a2a; }
+.dl.warn  { color: #9a9a3a; border-color: #3a3a0a; }
+.dl.error { color: #aa4a4a; border-color: #3a0a0a; }
+.dl.match { color: #7aba8a; border-color: #2a4a2a; background: rgba(42,74,42,0.2); }
+.dl.sep   { color: #162016; border-color: transparent; font-size: 0.52rem; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 2px; padding: 1.25rem; }
+.panel-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: 0.08em; color: var(--gold); border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 1rem; }
+hr.div { border: none; border-top: 1px solid var(--groove); margin: 0.85rem 0; }
+.field-label { font-size: 0.58rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 0.22rem; display: block; }
+
+input[type="text"], input[type="password"] {
+  background: var(--surface2); border: 1px solid var(--groove); color: var(--cream);
+  font-family: 'DM Mono', monospace; font-size: 0.7rem; padding: 0.4rem 0.5rem;
+  border-radius: 2px; width: 100%; transition: border-color 0.2s; outline: none;
+}
+input::placeholder { color: var(--muted); }
+input:focus { border-color: var(--gold-dim); }
+
+/* AUTH */
+.auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.5rem; }
+.btn-auth { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.48rem 0.5rem; border-radius: 2px; cursor: pointer; font-family: 'DM Mono', monospace; font-size: 0.64rem; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid; transition: all 0.2s; }
+.btn-auth-spotify { background: rgba(29,185,84,0.08); border-color: rgba(29,185,84,0.3); color: var(--spotify); }
+.btn-auth-spotify:hover,.btn-auth-spotify.connected { background: rgba(29,185,84,0.18); border-color: var(--spotify); }
+.btn-auth-discogs { background: rgba(255,204,0,0.06); border-color: rgba(255,204,0,0.2); color: #ffd966; }
+.btn-auth-discogs:hover,.btn-auth-discogs.connected { background: rgba(255,204,0,0.14); border-color: #ffd966; }
+.auth-status { font-size: 0.57rem; color: var(--muted); display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.auth-pill { display: inline-flex; align-items: center; gap: 0.28rem; }
+.auth-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--groove); }
+.auth-dot.ok { background: var(--exact); }
+
+/* SPOTIFY SECTION */
+.spotify-section { background: var(--surface2); border: 1px solid rgba(29,185,84,0.18); border-radius: 2px; padding: 0.75rem; margin-bottom: 0.6rem; display: none; }
+.spotify-section.open { display: block; }
+.sp-row { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
+.sp-row input { flex: 1; }
+.playlist-preview { display: none; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--groove); align-items: center; gap: 0.6rem; }
+.playlist-preview.open { display: flex; }
+.playlist-cover { width: 38px; height: 38px; border-radius: 2px; object-fit: cover; flex-shrink: 0; }
+.playlist-name { font-size: 0.72rem; color: var(--cream); }
+.playlist-sub { font-size: 0.58rem; color: var(--muted); }
+.playlist-count { font-size: 0.58rem; color: var(--spotify); }
+
+/* FILE IMPORT */
+.import-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.4rem; }
+.btn-import { background: var(--surface2); border: 1px solid var(--groove); color: var(--cream); font-family: 'DM Mono', monospace; font-size: 0.62rem; padding: 0.42rem 0.4rem; border-radius: 2px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 0.3rem; text-transform: uppercase; }
+.btn-import:hover { border-color: var(--gold-dim); color: var(--gold); }
+.drop-zone { border: 1px dashed var(--groove); border-radius: 2px; padding: 0.5rem; text-align: center; font-size: 0.58rem; color: var(--muted); transition: all 0.2s; line-height: 1.6; }
+.drop-zone.drag-over { border-color: var(--gold-dim); color: var(--gold); }
+
+/* TRACK LIST */
+.track-count { font-size: 0.58rem; color: var(--muted); text-align: right; margin-bottom: 0.28rem; }
+.track-list { display: flex; flex-direction: column; gap: 0.38rem; max-height: 240px; overflow-y: auto; margin-bottom: 0.6rem; }
+.track-list::-webkit-scrollbar { width: 3px; }
+.track-list::-webkit-scrollbar-thumb { background: var(--groove); }
+.track-row { display: grid; grid-template-columns: 1fr 1fr 24px; gap: 4px; align-items: center; animation: slideIn 0.15s ease; }
+@keyframes slideIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+.btn-remove { background: none; border: 1px solid var(--groove); color: var(--muted); cursor: pointer; width: 24px; height: 24px; border-radius: 2px; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+.btn-remove:hover { border-color: var(--red); color: var(--red); }
+.btn-add { background: none; border: 1px dashed var(--gold-dim); color: var(--gold-dim); cursor: pointer; padding: 0.35rem; font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 2px; width: 100%; transition: all 0.2s; margin-bottom: 0.85rem; }
+.btn-add:hover { border-color: var(--gold); color: var(--gold); }
+
+/* WEIGHTS */
+.weights { margin-bottom: 1rem; }
+.weight-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
+.weight-label { font-size: 0.62rem; text-transform: uppercase; color: var(--muted); width: 58px; flex-shrink: 0; }
+.dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.dot-exact { background: var(--exact); } .dot-cover { background: var(--cover); } .dot-partial { background: var(--partial); }
+input[type="range"] { -webkit-appearance: none; flex: 1; height: 3px; background: var(--groove); border-radius: 2px; outline: none; cursor: pointer; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); cursor: pointer; transition: transform 0.15s; }
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+.weight-val { font-size: 0.7rem; color: var(--gold); width: 20px; text-align: right; flex-shrink: 0; }
+
+/* BUTTONS */
+.btn-search { background: var(--gold); color: var(--bg); border: none; cursor: pointer; font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 0.15em; padding: 0.6rem 1.2rem; border-radius: 2px; width: 100%; transition: all 0.2s; margin-bottom: 0.4rem; }
+.btn-search:hover { background: var(--amber); }
+.btn-search:disabled { background: var(--groove); color: var(--muted); cursor: not-allowed; }
+.btn-covers { background: none; border: 1px solid var(--cover); color: var(--cover); cursor: pointer; font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.42rem 1rem; border-radius: 2px; width: 100%; transition: all 0.2s; display: none; margin-bottom: 0.4rem; }
+.btn-covers:hover { background: rgba(110,143,201,0.12); }
+.btn-covers.visible { display: block; }
+.btn-small { background: none; border: 1px solid var(--groove); color: var(--muted); font-family: 'DM Mono', monospace; font-size: 0.62rem; padding: 0.32rem 0.65rem; border-radius: 2px; cursor: pointer; transition: all 0.15s; }
+.btn-small:hover { border-color: var(--gold-dim); color: var(--gold); }
+.btn-green { background: var(--spotify); border: none; color: #000; font-family: 'DM Mono', monospace; font-size: 0.65rem; padding: 0.38rem 0.75rem; border-radius: 2px; cursor: pointer; font-weight: 600; transition: opacity 0.2s; flex-shrink: 0; }
+.btn-green:hover { opacity: 0.85; }
+.btn-green:disabled { opacity: 0.4; cursor: not-allowed; }
+.api-note { font-size: 0.57rem; color: var(--muted); text-align: center; padding: 0.35rem 0; border-top: 1px solid var(--border); margin-top: 0.5rem; line-height: 1.6; }
+.api-note a { color: var(--gold-dim); text-decoration: none; }
+
+/* RESULTS */
+.status-msg { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--muted); text-align: center; padding: 2.5rem 1rem; font-size: 1rem; }
+.progress-wrap { margin-bottom: 1rem; }
+.progress-bar { height: 3px; background: var(--groove); border-radius: 2px; overflow: hidden; margin-bottom: 0.4rem; }
+.progress-fill { height: 100%; background: linear-gradient(90deg,var(--gold),var(--amber)); width: 0%; transition: width 0.3s ease; }
+.progress-text { font-size: 0.62rem; color: var(--muted); }
+.results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.4rem; }
+.legend { display: flex; gap: 0.75rem; font-size: 0.58rem; color: var(--muted); text-transform: uppercase; }
+.legend-item { display: flex; align-items: center; gap: 0.28rem; }
+.results-count { font-size: 0.62rem; color: var(--muted); }
+
+/* ALBUM GROUP — groups multiple pressings of the same album */
+.album-group { margin-bottom: 1.25rem; animation: fadeUp 0.25s ease both; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+.album-card { background: var(--surface2); border: 1px solid var(--groove); border-radius: 2px; overflow: hidden; }
+.album-header { display: grid; grid-template-columns: 72px 1fr auto; gap: 0.85rem; align-items: start; padding: 0.85rem; cursor: pointer; transition: background 0.15s; }
+.album-header:hover { background: rgba(201,168,76,0.04); }
+.album-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 1px; border: 1px solid var(--groove); flex-shrink: 0; display: block; }
+.thumb-ph { width: 72px; height: 72px; background: var(--groove); border-radius: 1px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.thumb-ph svg { opacity: 0.2; }
+.album-info { min-width: 0; }
+.album-title { font-family: 'Instrument Serif', serif; font-size: 0.95rem; color: var(--cream); margin-bottom: 0.12rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.album-artist { font-size: 0.65rem; color: var(--muted); margin-bottom: 0.3rem; }
+.album-meta { font-size: 0.58rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.35rem; }
+.cov-wrap { display: flex; align-items: center; gap: 0.4rem; }
+.cov-bg { flex: 1; height: 3px; background: var(--groove); border-radius: 2px; overflow: hidden; }
+.cov-fill { height: 100%; border-radius: 2px; transition: width 0.5s 0.1s ease; }
+.cov-label { font-size: 0.56rem; white-space: nowrap; font-weight: 500; }
+.score-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; padding: 0.4rem 0.6rem; min-width: 52px; flex-shrink: 0; }
+.score-num { font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; line-height: 1; color: var(--gold); }
+.score-label { font-size: 0.5rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+/* MATCHES */
+.album-tracks { border-top: 1px solid var(--groove); padding: 0 0.85rem 0.85rem; display: none; }
+.album-tracks.open { display: block; }
+.tracks-title { font-size: 0.58rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 0.6rem 0 0.4rem; }
+.match-item { display: flex; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0; border-bottom: 1px solid rgba(46,40,32,0.5); font-size: 0.67rem; }
+.match-item:last-child { border-bottom: none; }
+.match-badge { font-size: 0.54rem; padding: 0.07rem 0.35rem; border-radius: 1px; text-transform: uppercase; flex-shrink: 0; font-weight: 500; }
+.badge-exact  { background: rgba(91,168,126,0.15);  color: var(--exact);   border: 1px solid rgba(91,168,126,0.3); }
+.badge-cover  { background: rgba(110,143,201,0.15); color: var(--cover);   border: 1px solid rgba(110,143,201,0.3); }
+.badge-partial{ background: rgba(176,125,196,0.15); color: var(--partial); border: 1px solid rgba(176,125,196,0.3); }
+.match-track  { flex: 1; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.match-artist { color: var(--muted); font-style: italic; flex-shrink: 0; font-size: 0.6rem; }
+
+/* PRESSINGS */
+.pressings-toggle { font-size: 0.58rem; color: var(--muted); cursor: pointer; padding: 0.45rem 0.85rem; border-top: 1px solid var(--groove); display: flex; align-items: center; gap: 0.4rem; transition: color 0.15s; user-select: none; }
+.pressings-toggle:hover { color: var(--gold); }
+.pressings-list { display: none; border-top: 1px solid var(--groove); }
+.pressings-list.open { display: block; }
+.pressing-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.85rem; font-size: 0.62rem; color: var(--muted); border-bottom: 1px solid rgba(46,40,32,0.4); }
+.pressing-row:last-child { border-bottom: none; }
+.pressing-row a { color: var(--gold-dim); text-decoration: none; margin-left: auto; flex-shrink: 0; }
+.pressing-row a:hover { color: var(--gold); }
+.pressing-fmt { background: var(--groove); border-radius: 1px; padding: 0.05rem 0.3rem; font-size: 0.52rem; color: var(--muted); }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.modal-overlay.hidden { display: none; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 2px; padding: 1.25rem; max-width: 430px; width: 100%; }
+.modal h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; color: var(--gold); letter-spacing: 0.08em; margin-bottom: 0.6rem; }
+.modal p { font-size: 0.68rem; color: var(--muted); line-height: 1.6; margin-bottom: 0.6rem; }
+.modal p a { color: var(--gold-dim); } .modal p strong { color: var(--cream); }
+.modal-btns { display: flex; gap: 0.4rem; justify-content: flex-end; margin-top: 0.75rem; }
+.modal input { margin-bottom: 0.4rem; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--surface2); border: 1px solid var(--border); color: var(--cream); padding: 0.65rem 0.9rem; font-size: 0.68rem; border-radius: 2px; max-width: 320px; z-index: 300; animation: toastIn 0.2s ease; box-shadow: 0 8px 32px rgba(0,0,0,0.5); line-height: 1.5; }
+.toast.error   { border-color: rgba(201,91,91,0.5); }
+.toast.success { border-color: rgba(91,168,126,0.5); }
+@keyframes toastIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+.spinner { display: inline-block; width: 10px; height: 10px; border: 2px solid rgba(0,0,0,0.25); border-top-color: #000; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<!-- MODAL: Discogs -->
+<div class="modal-overlay hidden" id="modal-discogs">
+  <div class="modal">
+    <h3>Discogs Consumer Key</h3>
+    <p>Crie em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a> → <strong>Create Application</strong>.<br>
+    Cole a <strong>Consumer Key</strong> abaixo. Isso é necessário para fazer mais de ~5 buscas sem ser bloqueado.</p>
+    <label class="field-label">Consumer Key</label>
+    <input type="text" id="modal-discogs-key" placeholder="abcdefghijklmnopqrst">
+    <div class="modal-btns">
+      <button class="btn-small" onclick="closeModal('modal-discogs')">Cancelar</button>
+      <button class="btn-small" onclick="saveDiscogsKey()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="vinyl-bg"></div>
+  <div class="header-content">
+    <p class="eyebrow">◆ Discogs Release Finder</p>
+    <h1>Crate <span>Digger</span></h1>
+    <p class="subtitle">Encontre o álbum que concentra mais músicas da sua lista</p>
+  </div>
+</header>
+
+<main class="app">
+  <div class="grid">
+
+    <!-- ══ CONTROLS ══ -->
+    <div>
+      <div class="panel">
+
+        <div class="panel-title">▸ Contas</div>
+        <div class="auth-grid">
+          <button class="btn-auth btn-auth-discogs" id="btn-discogs-auth" onclick="openModal('modal-discogs')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
+            <span id="dc-btn-text">Discogs Key</span>
+          </button>
+        </div>
+        <div class="auth-status">
+          <span class="auth-pill"><span class="auth-dot" id="dc-dot"></span><span id="dc-status-text">Discogs: sem key</span></span>
+        </div>
+
+        <hr class="div">
+        <div class="panel-title">▸ Lista de Músicas</div>
+        <div class="track-count" id="track-count">0 músicas</div>
+        <div class="track-list" id="track-list"></div>
+        <button class="btn-add" onclick="addTrack();renderTracks()">+ Adicionar</button>
+
+        <div class="panel-title">▸ Pesos</div>
+        <div class="weights">
+          <div class="weight-row">
+            <div class="dot dot-exact"></div><span class="weight-label">Exata</span>
+            <input type="range" id="w-exact" min="1" max="10" value="10" oninput="document.getElementById('wv-exact').textContent=this.value">
+            <span class="weight-val" id="wv-exact">10</span>
+          </div>
+          <div class="weight-row">
+            <div class="dot dot-cover"></div><span class="weight-label">Cover</span>
+            <input type="range" id="w-cover" min="1" max="10" value="5" oninput="document.getElementById('wv-cover').textContent=this.value">
+            <span class="weight-val" id="wv-cover">5</span>
+          </div>
+          <div class="weight-row">
+            <div class="dot dot-partial"></div><span class="weight-label">Parcial</span>
+            <input type="range" id="w-partial" min="1" max="10" value="3" oninput="document.getElementById('wv-partial').textContent=this.value">
+            <span class="weight-val" id="wv-partial">3</span>
+          </div>
+        </div>
+
+        <button class="btn-search" id="btn-search" onclick="runSearch(false)">⌕ Buscar</button>
+        <button class="btn-covers" id="btn-covers" onclick="runSearch(true)">⊕ Incluir Covers e Parciais</button>
+        <div class="api-note">
+          Consumer Key do Discogs <strong style="color:var(--cream)">obrigatória</strong> para listas longas.<br>
+          Gratuita em <a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ RESULTS ══ -->
+    <div class="panel">
+      <div class="panel-title">▸ Resultados</div>
+      <div id="results-content">
+        <div class="status-msg">◈ Insira músicas e clique em buscar</div>
+      </div>
+    </div>
+
+    <!-- ══ DEBUG ══ -->
+    <div class="debug-col">
+      <div class="debug-panel">
+        <div class="debug-head">
+          <span class="debug-head-title">▸ API Log</span>
+          <div class="debug-actions">
+            <button class="debug-btn" onclick="dbClear()">limpar</button>
+            <button class="debug-btn" onclick="dbCopy()">copiar</button>
+          </div>
+        </div>
+        <div class="debug-log" id="debug-log">
+          <div class="dl info">Aguardando busca…</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+'use strict';
+
+// ── DEBUG LOG ─────────────────────────────────────
+function dbLog(msg, type='info') {
+  const el = document.getElementById('debug-log');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = 'dl ' + type;
+  d.textContent = msg;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+function dbUrl(url) {
+  const el = document.getElementById('debug-log');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = 'dl url';
+  d.textContent = '→ ' + url;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+function dbSep() { dbLog('────────────────────────', 'sep'); }
+function dbClear() {
+  const el = document.getElementById('debug-log');
+  if (el) { el.innerHTML = ''; dbLog('Log limpo.', 'info'); }
+}
+function dbCopy() {
+  const el = document.getElementById('debug-log');
+  if (!el) return;
+  const text = [...el.querySelectorAll('.dl')].map(d => d.textContent).join('\n');
+  navigator.clipboard.writeText(text).then(() => toast('Log copiado!', 'success'));
+}
+
+// ── STATE ─────────────────────────────────────────
+let tracks = [];
+
+// ── INIT ──────────────────────────────────────────
+function init() {
+  addTrack('Cry Little Sister','Gerard McMann');
+  addTrack('People Are Strange','Echo & The Bunnymen');
+  addTrack('Good Times','INXS');
+  renderTracks();
+  updateAuthUI();
+}
+
+// ── TRACKS ────────────────────────────────────────
+function addTrack(title='',artist='') { tracks.push({id:Date.now()+Math.random(),title,artist}); }
+function removeTrack(id) { tracks=tracks.filter(t=>t.id!==id); renderTracks(); }
+function renderTracks() {
+  const list=document.getElementById('track-list');
+  document.getElementById('track-count').textContent=tracks.length+' música'+(tracks.length!==1?'s':'');
+  list.innerHTML='';
+  tracks.forEach(t=>{
+    const row=document.createElement('div'); row.className='track-row';
+    row.innerHTML=`<input type="text" placeholder="Título" value="${esc(t.title)}" data-id="${t.id}" data-field="title">
+      <input type="text" placeholder="Artista" value="${esc(t.artist)}" data-id="${t.id}" data-field="artist">
+      <button class="btn-remove" data-id="${t.id}">×</button>`;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',e=>{
+    const t=tracks.find(x=>x.id==e.target.dataset.id); if(t) t[e.target.dataset.field]=e.target.value;
+  }));
+  list.querySelectorAll('.btn-remove').forEach(btn=>btn.onclick=()=>removeTrack(parseFloat(btn.dataset.id)));
+}
+
+// ── UTILS ─────────────────────────────────────────
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function normalize(s){return(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[''`´]/g,"'").replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();}
+function stripExtras(s){return normalize(s).replace(/\(.*?\)/g,'').replace(/\[.*?\]/g,'').replace(/\s*[-–—]\s*(remix|edit|live|version|remaster|acoustic|instrumental|demo|radio|extended|single|feat\.?|ft\.?|featuring).*/i,'').replace(/\s+/g,' ').trim();}
+function getWeights(){return{exact:+document.getElementById('w-exact').value,cover:+document.getElementById('w-cover').value,partial:+document.getElementById('w-partial').value};}
+
+function matchType(inp,rtTitle,rtArtist,fuzzy){
+  const iT=normalize(inp.title), iA=normalize(inp.artist);
+  const rT=normalize(rtTitle||''), rA=normalize(rtArtist||'');
+  if(!rT||!iT) return null;
+  const iS=stripExtras(iT), rS=stripExtras(rT);
+  const titleMatch = iT===rT || (iS.length>1 && iS===rS) || (iT.length>3 && rT.startsWith(iT));
+  const artistOk   = !iA||!rA||rA.includes(iA)||iA.includes(rA);
+  if(titleMatch && artistOk) return 'exact';
+  if(!fuzzy) return null;
+  if(titleMatch) return 'cover';
+  if(iT.length>3 && (rT.includes(iT)||iT.includes(rT))) return 'partial';
+  return null;
+}
+
+// ── MODALS ────────────────────────────────────────
+function openModal(id){document.getElementById(id).classList.remove('hidden');}
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+
+// ── DISCOGS ───────────────────────────────────────
+async function discogsGet(path){
+  const key=localStorage.getItem('discogs_key')||'';
+  const headers={'User-Agent':'CrateDiggerApp/1.0'};
+  if(key) headers['Authorization']=`Discogs key=${key}`;
+  const url='https://api.discogs.com'+path;
+  dbLog('GET '+path.split('?')[0], 'call');
+  dbUrl(url);
+  const res=await fetch(url,{headers});
+  if(res.status===429){
+    dbLog('⚠ Rate limit — aguardando 3s…','warn');
+    await sleep(3000);return discogsGet(path);
+  }
+  if(!res.ok){dbLog('✗ HTTP '+res.status,'error');throw new Error('Discogs '+res.status);}
+  return res.json();
+}
+
+// ── STEP 1: Collect candidates ────────────────────
+// Strategy: combined queries (all artists together) surface
+// VA/compilation releases that individual track searches miss.
+async function step1_findCandidates(validTracks){
+  const hitMap=new Map();
+  const addHit=(r,label)=>{
+    if(!r.id) return;
+    const ex=hitMap.get(r.id);
+    if(ex){if(!ex.q.includes(label)){ex.hits++;ex.q.push(label);}}
+    else hitMap.set(r.id,{hits:1,q:[label],title:r.title||'',year:r.year||'',thumb:r.thumb||r.cover_image||''});
+  };
+  const doQ=async(label,q,n=10)=>{
+    const sizeBefore=hitMap.size;
+    try{
+      const d=await discogsGet(`/database/search?q=${encodeURIComponent(q)}&type=release&per_page=${n}`);
+      const results=d.results||[];
+      const newOnes=results.filter(r=>r.id&&!hitMap.has(r.id)).length;
+      dbLog(`  [${label}] "${q.slice(0,50)}" → ${results.length} resultado(s), ${newOnes} novo(s)`, results.length?'ok':'warn');
+      results.forEach(r=>addHit(r,label));
+    }catch(e){dbLog(`  ✗ [${label}]: ${e.message}`,'error');}
+    await sleep(500);
+  };
+
+  setProgress(0.05,'Buscando combinações…');
+  dbSep();
+  dbLog('PASSO 1 — Coletando candidatos','info');
+  dbSep();
+
+  // Combined queries first — these find VA/soundtrack releases
+  const artists=validTracks.map(t=>t.artist).filter(Boolean);
+  const titles =validTracks.map(t=>t.title).filter(Boolean);
+  const uniqueArtists=[...new Set(artists)];
+  const uniqueTitles =[...new Set(titles)];
+
+  if(uniqueArtists.length>1){
+    dbLog('[COMBINADAS] artistas+títulos juntos','info');
+    await doQ('artistas',uniqueArtists.join(' '),10);
+    await doQ('titulos', uniqueTitles.join(' '),10);
+  }
+
+  // Individual per-track queries
+  for(let i=0;i<validTracks.length;i++){
+    const inp=validTracks[i];
+    setProgress(0.1+(i/validTracks.length)*0.4,`Buscando (${i+1}/${validTracks.length}): "${inp.title}"…`);
+    dbLog(`[${i+1}] "${inp.title}" — "${inp.artist}"`, 'info');
+    const q=[inp.title,inp.artist].filter(Boolean).join(' ');
+    await doQ(`titulo+artista`,q,5);
+    await doQ(`titulo`,inp.title,10);
+  }
+
+  // Sort by hits DESC, multi-hit first
+  const sorted=[...hitMap.entries()].sort((a,b)=>b[1].hits-a[1].hits);
+  const multiHit=sorted.filter(([,v])=>v.hits>1);
+  const singleHit=sorted.filter(([,v])=>v.hits===1);
+  const MAX=30;
+  const combined=[...multiHit,...singleHit].slice(0,MAX);
+
+  dbSep();
+  dbLog(`PASSO 1 concluído — ${sorted.length} únicos, ${multiHit.length} multi-hit`,'info');
+  multiHit.slice(0,10).forEach(([id,meta])=>dbLog(`  ★ #${id} (${meta.hits}h) — ${meta.title}`,'ok'));
+  if(sorted.length>MAX) dbLog(`⚠ Limitado a ${MAX} de ${sorted.length}`,'warn');
+  dbSep();
+
+  const result=new Map();
+  combined.forEach(([id,meta])=>result.set(id,meta));
+  return result;
+}
+
+// ── STEP 2: Fetch tracklist + score ───────────────
+async function step2_fetchAndScore(candidateMap,validTracks,fuzzy){
+  const weights=getWeights();
+  const ids=[...candidateMap.keys()];
+  const releaseMap=new Map();
+
+  dbLog('PASSO 2 — Buscando tracklists','info');
+  dbSep();
+
+  // Collect the significant words from multi-hit release titles.
+  // We use these to decide if a 1-hit release might still be relevant.
+  const multiHitTitleWords = new Set();
+  for(const [id, meta] of candidateMap){
+    if(meta.hits > 1 && meta.title){
+      normalize(meta.title).replace(/[^a-z0-9 ]/g,' ').split(' ')
+        .filter(w => w.length > 3)  // skip short words like "the", "a", "of"
+        .forEach(w => multiHitTitleWords.add(w));
+    }
+  }
+
+  let bestMatchCount = 0;
+
+  for(let i=0;i<ids.length;i++){
+    const id=ids[i], meta=candidateMap.get(id);
+    setProgress(0.5+(i/ids.length)*0.48,`Tracklist (${i+1}/${ids.length})…`);
+
+    // For 1-hit candidates: skip only if their title shares NO significant
+    // words with the multi-hit releases we've already seen.
+    // This keeps Lost Boys soundtrack editions while skipping unrelated singles.
+    if(meta.hits === 1 && bestMatchCount >= 2){
+      const titleWords = normalize(meta.title||'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
+      const hasOverlap = titleWords.some(w => multiHitTitleWords.has(w));
+      if(!hasOverlap){
+        dbLog(`[${i+1}/${ids.length}] #${id} (1h) — pulado (sem overlap com top resultados)`,'warn');
+        continue;
+      }
+    }
+
+    dbLog(`[${i+1}/${ids.length}] #${id} (${meta.hits}h) — ${meta.title||'?'}`,'call');
+    try{
+      const d=await discogsGet(`/releases/${id}`);
+      const artists=(d.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).filter(Boolean).join(', ');
+      const tracklist=(d.tracklist||[]).filter(rt=>rt.type_!=='heading'&&(rt.title||'').trim());
+      const cover=(d.images||[])[0]?.uri150||(d.images||[])[0]?.uri||meta.thumb||'';
+      dbLog(`  → "${d.title}" · ${artists} · ${tracklist.length} faixa(s)`,'ok');
+      const matches=[];
+      for(const inp of validTracks){
+        for(const rt of tracklist){
+          const rtA=(rt.artists||[]).map(a=>a.name.replace(/\s*\(\d+\)/,'')).join(', ')||artists;
+          const mt=matchType(inp,rt.title||'',rtA,fuzzy);
+          if(mt&&!matches.some(m=>normalize(m.inputTitle)===normalize(inp.title)&&normalize(m.releaseTrack)===normalize(rt.title||''))){
+            matches.push({inputTitle:inp.title,inputArtist:inp.artist,releaseTrack:rt.title||'',releaseArtist:rtA,type:mt});
+            dbLog(`    ✓ ${mt.toUpperCase()}: "${inp.title}" ↔ "${rt.title}"`,'match');
+          }
+        }
+      }
+      if(!matches.length) dbLog('  → sem match','warn');
+      if(matches.length > bestMatchCount) bestMatchCount = matches.length;
+      releaseMap.set(id,{
+        id,cover,
+        title:   d.title||meta.title,
+        artists,
+        year:    d.year||meta.year,
+        formats: d.formats||[],
+        matches,
+        score:   matches.reduce((s,m)=>s+(weights[m.type]||0),0),
+      });
+    }catch(e){dbLog(`  ✗ ${e.message}`,'error');}
+    await sleep(600);
+  }
+
+  dbSep();
+  dbLog('PASSO 2 concluído','info');
+  return releaseMap;
+}
+
+// ── GROUP PRESSINGS ───────────────────────────────
+// Multiple releases of the same album (different pressings/editions)
+// are grouped by normalized title so we show one card per album,
+// with a collapsible list of individual pressings.
+function groupByAlbum(releases){
+  const groups=new Map();
+  for(const rel of releases){
+    // Normalize title very aggressively so that punctuation and subtitle
+    // variants of the same album collapse to one group:
+    // "The Lost Boys - Original Motion Picture Soundtrack"
+    // "The Lost Boys (Original Motion Picture Soundtrack)"
+    // "The Lost Boys: OST" → all become "the lost boys ..."
+    // Build a stable group key:
+    // 1. normalize & strip punctuation
+    // 2. remove very common soundtrack/compilation suffixes
+    // 3. keep only the first 5 significant words
+    // Result: "The Lost Boys - Original Motion Picture Soundtrack"
+    //     and "The Lost Boys (Original Motion Picture Soundtrack)"
+    //     and "The Lost Boys (OST)"
+    //     all → "lost boys" (after removing articles + taking core words)
+    const STOP = new Set(['original','motion','picture','soundtrack','ost','compilation','remaster','reissue','deluxe','edition','volume','vol','the','a','an','of','from','and','in','on','by','at','to','for']);
+    const words = normalize(rel.title).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>0&&!STOP.has(w));
+    const key = words.slice(0,4).join(' ') || normalize(rel.title);
+    dbLog('  GROUP KEY: "'+key+'" ← "'+rel.title+'"','info');
+    if(!groups.has(key)){
+      groups.set(key,{key,best:rel,pressings:[rel]});
+    }else{
+      const g=groups.get(key);
+      g.pressings.push(rel);
+      if(rel.matches.length>g.best.matches.length||(rel.matches.length===g.best.matches.length&&rel.cover&&!g.best.cover))
+        g.best=rel;
+    }
+  }
+  return [...groups.values()].sort((a,b)=>b.best.matches.length-a.best.matches.length||b.best.score-a.best.score);
+}
+
+// ── MAIN ──────────────────────────────────────────
+async function runSearch(fuzzy){
+  const valid=tracks.filter(t=>t.title.trim());
+  if(!valid.length){toast('Adicione ao menos uma música','error');return;}
+
+  if(!localStorage.getItem('discogs_key')){
+    const go=confirm('⚠ Sem Discogs Consumer Key as buscas vão falhar após as primeiras chamadas.\n\nClique em "Discogs Key" para adicionar a sua (gratuita).\n\nContinuar mesmo assim?');
+    if(!go) return;
+  }
+
+  const btn=document.getElementById('btn-search');
+  const btnC=document.getElementById('btn-covers');
+  btn.disabled=true; btnC.classList.remove('visible');
+  dbClear();
+  dbLog(`Modo: ${fuzzy?'Exact+Covers+Parciais':'Somente Exact'}`, 'info');
+  dbLog(`Key Discogs: ${localStorage.getItem('discogs_key')?'SIM ✓':'NÃO ⚠'}`, localStorage.getItem('discogs_key')?'ok':'warn');
+  dbLog(`${valid.length} música(s) na lista`, 'info');
+
+  document.getElementById('results-content').innerHTML=
+    `<div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+     <div class="progress-text" id="prog-text">Iniciando…</div></div>`;
+
+  try{
+    const candidateMap=await step1_findCandidates(valid);
+    if(!candidateMap.size){
+      document.getElementById('results-content').innerHTML=
+        `<div class="status-msg">Nenhum candidato encontrado.<br><small>Verifique se a Discogs Consumer Key está configurada.</small></div>`;
+      btn.disabled=false; return;
+    }
+
+    const releaseMap=await step2_fetchAndScore(candidateMap,valid,fuzzy);
+    setProgress(1,'Agrupando resultados…'); await sleep(80);
+
+    const scored=[...releaseMap.values()].filter(r=>r.matches.length>0)
+      .sort((a,b)=>b.matches.length-a.matches.length||b.score-a.score);
+
+    dbSep();
+    const groups_preview = groupByAlbum(scored);
+    dbLog(`RESULTADO: ${scored.length} release(s) → ${groups_preview.length} grupo(s) únicos`,'info');
+    groups_preview.forEach((g,i)=>dbLog(`  #${i+1} [${g.pressings.length} prensagem(ns)] "${g.best.title}" — ${g.best.matches.length} músicas`,'match'));
+
+    const groups=groupByAlbum(scored);
+    renderResults(groups,valid.length);
+    if(!fuzzy) btnC.classList.add('visible');
+
+  }catch(e){
+    document.getElementById('results-content').innerHTML=`<div class="status-msg">Erro: ${esc(e.message)}</div>`;
+  }
+  btn.disabled=false;
+}
+
+function setProgress(f,t){
+  const p=document.getElementById('prog'); if(p)p.style.width=Math.round(f*100)+'%';
+  const x=document.getElementById('prog-text'); if(x)x.textContent=t;
+}
+
+// ── RENDER ────────────────────────────────────────
+function renderResults(groups,totalInput){
+  const rc=document.getElementById('results-content');
+  if(!groups.length){
+    rc.innerHTML=`<div class="status-msg">Nenhum álbum encontrado com as músicas da lista.<br>
+      <small>Tente clicar em "Incluir Covers e Parciais" ou verifique os títulos.</small></div>`;
+    return;
+  }
+
+  let html=`<div class="results-header">
+    <div class="legend">
+      <span class="legend-item"><span class="dot dot-exact"></span>Exato</span>
+      <span class="legend-item"><span class="dot dot-cover"></span>Cover</span>
+      <span class="legend-item"><span class="dot dot-partial"></span>Parcial</span>
+    </div>
+    <div class="results-count">${groups.length} álbum(ns) · ${totalInput} música(s) na lista</div>
+  </div>`;
+
+  groups.forEach((g,gi)=>{
+    const rel=g.best;
+    const unique=[...new Set(rel.matches.map(m=>normalize(m.inputTitle)))].length;
+    const pct=Math.round(unique/totalInput*100);
+    const clr=pct>=75?'var(--exact)':pct>=40?'var(--cover)':'var(--partial)';
+    const fmts=(rel.formats||[]).map(f=>f.name).filter(Boolean).join(', ');
+
+    const thumb=rel.cover&&!rel.cover.includes('spacer')
+      ?`<img class="album-thumb" src="${esc(rel.cover)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      :`<div class="thumb-ph"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg></div>`;
+
+    const matchRows=rel.matches.map(m=>{
+      const lbl=m.type==='exact'?'Exato':m.type==='cover'?'Cover':'Parcial';
+      const diff=m.type!=='exact'?`<span class="match-artist">${esc(m.releaseArtist)}</span>`:'';
+      return`<div class="match-item"><span class="match-badge badge-${m.type}">${lbl}</span><span class="match-track">${esc(m.releaseTrack)}</span>${diff}</div>`;
+    }).join('');
+
+    // Pressings list (other editions)
+    const otherPressings=g.pressings.filter(p=>p.id!==rel.id);
+    const pressingsHtml=otherPressings.length?`
+      <div class="pressings-toggle" onclick="togglePressings(this)">
+        ▸ ${otherPressings.length} outra(s) prensagem(ns) / edição(ões)
+      </div>
+      <div class="pressings-list">
+        ${otherPressings.map(p=>{
+          const pf=(p.formats||[]).map(f=>f.name).filter(Boolean).join(', ');
+          return`<div class="pressing-row">
+            <span>${p.year||'—'}</span>
+            ${pf?`<span class="pressing-fmt">${esc(pf)}</span>`:''}
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)">${esc(p.title)}</span>
+            <a href="https://www.discogs.com/release/${p.id}" target="_blank">Discogs ↗</a>
+          </div>`;
+        }).join('')}
+      </div>`:
+      `<div style="padding:0.4rem 0.85rem;font-size:0.58rem;color:var(--muted);border-top:1px solid var(--groove)">
+        <a href="https://www.discogs.com/release/${rel.id}" target="_blank" style="color:var(--gold-dim);text-decoration:none">Ver no Discogs ↗</a>
+      </div>`;
+
+    html+=`<div class="album-group" style="animation-delay:${gi*0.05}s">
+      <div class="album-card">
+        <div class="album-header" onclick="this.nextElementSibling.classList.toggle('open')">
+          ${thumb}
+          <div class="album-info">
+            <div class="album-title" title="${esc(rel.title)}">${esc(rel.title)}</div>
+            <div class="album-artist">${esc(rel.artists)}</div>
+            <div class="album-meta">
+              ${rel.year?`<span>${rel.year}</span>`:''}
+              ${fmts?`<span>${esc(fmts)}</span>`:''}
+            </div>
+            <div class="cov-wrap">
+              <div class="cov-bg"><div class="cov-fill" style="width:${pct}%;background:${clr}"></div></div>
+              <span class="cov-label" style="color:${clr}">${unique}/${totalInput} músicas (${pct}%)</span>
+            </div>
+          </div>
+          <div class="score-badge">
+            <div class="score-num">${rel.matches.length}</div>
+            <div class="score-label">matches</div>
+          </div>
+        </div>
+        <div class="album-tracks">
+          <div class="tracks-title">Músicas encontradas</div>
+          ${matchRows}
+        </div>
+        ${pressingsHtml}
+      </div>
+    </div>`;
+  });
+
+  rc.innerHTML=html;
+}
+
+function togglePressings(el){
+  el.nextElementSibling.classList.toggle('open');
+  el.textContent=el.textContent.replace(/^[▸▾]/,el.nextElementSibling.classList.contains('open')?'▾':'▸');
+}
+
+// ── AUTH UI ───────────────────────────────────────
+function updateAuthUI(){
+  const dcKey=localStorage.getItem('discogs_key')||'';
+  document.getElementById('dc-dot').className='auth-dot'+(dcKey?' ok':'');
+  document.getElementById('dc-status-text').textContent=dcKey?'Discogs: key salva ✓':'Discogs: sem key';
+  document.getElementById('btn-discogs-auth').classList.toggle('connected',!!dcKey);
+  document.getElementById('dc-btn-text').textContent=dcKey?'Discogs ✓':'Discogs Key';
+  if(dcKey)document.getElementById('modal-discogs-key').value=dcKey;
+}
+function saveDiscogsKey(){
+  const k=document.getElementById('modal-discogs-key').value.trim();
+  if(!k){toast('Cole a Consumer Key','error');return;}
+  localStorage.setItem('discogs_key',k);closeModal('modal-discogs');updateAuthUI();
+  toast('✓ Discogs Key salva!','success');
+}
+
+// ── TOAST ─────────────────────────────────────────
+function toast(msg,type=''){
+  const el=document.createElement('div');el.className='toast'+(type?' '+type:'');el.textContent=msg;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),4000);
+}
+
+init();
+</script>
+</body>
+</html>
