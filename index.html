@@ -696,14 +696,7 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
   dbLog(`${ids.length} release(s) · batches of ${BATCH_SIZE_S2}`, 'info');
   dbSep();
 
-  let bestMatchCount = 0;
   let processed = 0;
-
-  // Title words of multi-hit releases; a 1-hit release sharing none is skipped
-  const multiHitWords = new Set();
-  for (const [,m] of candidateMap) {
-    if (m.hits > 1 && m.title) normalize(m.title).replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3).forEach(w=>multiHitWords.add(w));
-  }
 
   // Split into batches
   const batches = [];
@@ -721,15 +714,6 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
       const meta = candidateMap.get(id);
       processed++;
       setProgress(0.45 + (processed / ids.length) * 0.5, `P2 ${processed}/${ids.length}: #${id}…`);
-
-      // Skip: 1-hit releases once we already have a release with 2+ matches
-      if (meta.hits === 1 && bestMatchCount >= 2) {
-        const titleWords = normalize(meta.title||'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3);
-        if (!titleWords.some(w => multiHitWords.has(w))) {
-          dbLog(`[${processed}/${ids.length}] #${id} (1h) — skipped`, 'warn');
-          continue;
-        }
-      }
 
       dbLog(`[${processed}/${ids.length}] #${id} (${meta.hits}h) — ${meta.title||'?'}`, 'call');
       try {
@@ -752,7 +736,6 @@ async function step2_fetchAndScore(candidateMap, validTracks, fuzzy) {
           }
         }
         if (!matches.length) dbLog('  → no match', 'warn');
-        if (matches.length > bestMatchCount) bestMatchCount = matches.length;
 
         releaseMap.set(id, {
           id, cover,
