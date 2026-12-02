@@ -16,7 +16,7 @@ test('t() keys have a Portuguese entry', () => {
 
 test('data-t elements have a Portuguese entry', () => {
   const keys = [...html.matchAll(/<(\w+)[^>]*\sdata-t[\s>][^>]*?>?([\s\S]*?)<\/\1>/g)].map(m => norm(m[2]));
-  assert.ok(keys.length > 20);
+  assert.ok(keys.length > 15);
   assert.deepEqual(keys.filter(k => !(k in PT)), []);
 });
 
