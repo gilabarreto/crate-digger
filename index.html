@@ -1123,6 +1123,28 @@ function parseSetlist(text,artistFirst){
   }
   return out;
 }
+// The Music section knows who sings what; if the written list's "artists"
+// match its titles more than its artists, the list was read in the wrong order.
+function setlistLooksSwapped(list,music){
+  const artists=new Set(music.map(m=>normalize(m.artist))), titles=new Set(music.map(m=>normalize(stripExtras(m.title))));
+  let straight=0, swapped=0;
+  for(const x of list){
+    if(artists.has(normalize(x.artist))||titles.has(normalize(stripExtras(x.title))))straight++;
+    if(artists.has(normalize(x.title))||titles.has(normalize(stripExtras(x.artist))))swapped++;
+  }
+  return swapped>straight;
+}
+// Ask the Music section first; without it, Spotify decides by searching a few lines both ways
+async function setlistLooksSwappedOnSpotify(list,music){
+  if(music.length)return setlistLooksSwapped(list,music);
+  try{
+    const r=await fetch(`${API_BASE}/setlist-order`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({pairs:list.map(x=>[x.artist,x.title])})});
+    const o=await r.json();
+    dbLog(`Setlist order check: ${o.artistFirst} as chosen, ${o.titleFirst} swapped`,'info');
+    return o.titleFirst>o.artistFirst;
+  }catch(e){return false;}
+}
 async function loadYouTube(){
   const st=document.getElementById('yt-status'), btn=document.getElementById('btn-load-yt');
   const id=ytId(document.getElementById('yt-url').value.trim());
@@ -1144,6 +1166,10 @@ async function loadYouTube(){
     // YouTube's own Music section; a list the uploader wrote wins when it is longer
     const music=d.music||[];
     if(music.length && music.length>=best.list.length)best={src:t('YouTube music section'),list:music};
+    else if(best.list.length && await setlistLooksSwappedOnSpotify(best.list,music)){
+      best.list=best.list.map(x=>({title:x.artist,artist:x.title}));
+      dbLog('Setlist order looked swapped; flipped','warn');
+    }
     if(!best.list.length||(best.list.length<3&&best.list!==music)){
       st.textContent=t('No list found in the description, comments or Music section. Paste the text into a .txt and import it.');
       toast(t('No setlist found in this video'),'error');

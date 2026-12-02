@@ -42,6 +42,24 @@ async function playlist(id, env) {
   return [200, { name: meta.name, owner: meta.owner?.display_name || '', image: meta.images?.[0]?.url || '', tracks }];
 }
 
+// Which way round is a setlist? Searches a few "A - B" lines both ways with
+// Spotify's field filters and counts the hits. Body: {pairs:[[a,b],...]} (a = first part).
+async function setlistOrder(pairs, env) {
+  const h = { Authorization: 'Bearer ' + (await spotifyToken(env)) };
+  const hits = async (title, artist) => {
+    const q = `track:${title.replace(/"/g, '')} artist:${artist.split(/[,&]/)[0]}`;
+    const r = await fetch('https://api.spotify.com/v1/search?type=track&limit=1&q=' + encodeURIComponent(q), { headers: h });
+    return r.ok && ((await r.json()).tracks?.items?.length || 0) > 0 ? 1 : 0;
+  };
+  let artistFirst = 0, titleFirst = 0;
+  for (const [a, b] of pairs.slice(0, 6)) {
+    if (typeof a !== 'string' || typeof b !== 'string') continue;
+    artistFirst += await hits(b, a);
+    titleFirst += await hits(a, b);
+  }
+  return [200, { artistFirst, titleFirst }];
+}
+
 async function youtube(id, env) {
   const key = encodeURIComponent(env.YOUTUBE_API_KEY);
   const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${key}`)).json();
@@ -95,12 +113,13 @@ export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin');
     const cors = ORIGINS.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {};
-    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST' } });
     const { pathname } = new URL(req.url);
     let m, out;
     try {
       if ((m = pathname.match(/^\/spotify\/playlist\/([A-Za-z0-9]{22})$/))) out = await playlist(m[1], env);
       else if ((m = pathname.match(/^\/youtube\/([A-Za-z0-9_-]{11})$/))) out = await youtube(m[1], env);
+      else if (pathname === '/setlist-order' && req.method === 'POST') out = await setlistOrder((await req.json()).pairs || [], env);
       else out = [404, { error: 'Not found' }];
     } catch (e) {
       out = [502, { error: e.message }];

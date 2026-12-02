@@ -18,3 +18,13 @@ test('reads timestamps, numbering and both orders', () => {
 test('skips divider lines', () => {
   assert.deepEqual(parseSetlist('———————————————\n—— ——\n-- --', true), []);
 });
+
+const pick = n => html.match(new RegExp('function ' + n + '[\\s\\S]*?\\n}\\n'))[0];
+const setlistLooksSwapped = new Function(['normalize', 'stripExtras', 'setlistLooksSwapped'].map(pick).join('\n') + 'return setlistLooksSwapped;')();
+
+test('detects a setlist read in the wrong order against YouTube music', () => {
+  const music = [{ title: 'Summer Breeze', artist: 'Piper' }, { title: 'Joga Fora', artist: 'Sandra De Sá' }];
+  const swapped = [{ artist: 'Summer Breeze', title: 'Piper' }, { artist: 'Joga Fora', title: 'Sandra de Sa' }, { artist: 'Manuel', title: 'Ed Motta' }];
+  assert.equal(setlistLooksSwapped(swapped, music), true);
+  assert.equal(setlistLooksSwapped(swapped.map(x => ({ title: x.artist, artist: x.title })), music), false);
+});
