@@ -1228,24 +1228,38 @@ async function spApi(url,opts){
   }
   throw new Error(t('Spotify: rate limit (429) persists'));
 }
+// Spotify's track:/artist: filters already check both fields, so their first
+// result is taken. A free-text search is only trusted when title and artist
+// agree; the old loose check turned "Papaya Dance" into ARTBAT's "Dance".
+function spWords(x){return new Set(stripExtras(x).replace(/[^\p{L}\p{N} ]/gu,' ').split(' ').filter(Boolean));}
+function spOverlap(a,b){
+  const A=spWords(a), B=spWords(b);
+  return A.size&&B.size?[...A].filter(w=>B.has(w)).length/Math.max(A.size,B.size):0;
+}
+function spMatches(tr,item){
+  const titleOk=spOverlap(tr.title,item.name)>0.5;
+  const artist=normalize(tr.artist||'')===normalize(tr.title)?'':tr.artist||''; // "Break Mandrake - Break Mandrake"
+  const artistOk=!artist||(item.artists||[]).some(a=>spOverlap(artist,a.name)>=0.5||spOverlap(a.name,artist.split(/[,&]/)[0])>=0.5);
+  return titleOk&&artistOk;
+}
+async function spSearch(q,h){
+  const r=await spApi('https://api.spotify.com/v1/search?type=track&limit=10&q='+encodeURIComponent(q),{headers:h});
+  if(r.ok)return((await r.json()).tracks||{}).items||[];
+  if(r.status===401)throw new Error(t('Spotify session expired — click again'));
+  dbLog('Spotify search '+r.status+' for "'+q+'"','warn');
+  return [];
+}
 async function spFindTrack(tr,h){
-  const art=(tr.artist||'').split(/[,&]/)[0].trim();
-  const title=tr.title.replace(/"/g,'').trim();
-  const queries=[];
-  if(art)queries.push(`track:${title} artist:${art}`);
-  queries.push(art?`${title} ${art}`:title);
-  for(let i=0;i<queries.length;i++){
-    const r=await spApi('https://api.spotify.com/v1/search?type=track&limit=10&q='+encodeURIComponent(queries[i]),{headers:h});
-    if(!r.ok){
-      if(r.status===401)throw new Error(t('Spotify session expired — click again'));
-      dbLog('Spotify search '+r.status+' for "'+tr.title+'"','warn');continue;
-    }
-    const d=await r.json();
-    const items=(d.tracks&&d.tracks.items)||[];
-    if(!items.length)continue;
-    if(i===0)return items[0].uri;
-    const want=stripExtras(tr.title);
-    const hit=items.find(x=>stripExtras(x.name).includes(want)||want.includes(stripExtras(x.name)));
+  // Both orders: the list may have artist and title swapped (wrong format picked on import)
+  const tries=[tr,{title:tr.artist,artist:tr.title}].filter(x=>x.title&&x.artist);
+  const clean=s=>(s||'').replace(/"/g,'').trim();
+  for(const x of tries){
+    const items=await spSearch(`track:${clean(x.title)} artist:${clean(x.artist.split(/[,&]/)[0])}`,h);
+    if(items.length)return items[0].uri;
+  }
+  for(const x of tries.length?tries:[tr]){
+    const items=await spSearch(clean(x.title)+' '+clean(x.artist),h);
+    const hit=items.find(it=>spMatches(x,it));
     if(hit)return hit.uri;
   }
   return null;
