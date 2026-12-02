@@ -60,19 +60,6 @@ async function setlistOrder(pairs, env) {
   return [200, { artistFirst, titleFirst }];
 }
 
-// Discogs requires auth on every call since 2026-12-01. Only the two read
-// endpoints the search uses are passed through, with the app's key added.
-async function discogs(path, search, env) {
-  const r = await fetch('https://api.discogs.com' + path + search, {
-    headers: {
-      'User-Agent': 'CrateDigger/1.0 +https://gilabarreto.github.io/crate-digger/',
-      Authorization: `Discogs key=${env.DISCOGS_KEY}, secret=${env.DISCOGS_SECRET}`,
-    },
-  });
-  // 429 and 5xx go back as they are; the page already waits and retries
-  return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json' } });
-}
-
 async function youtube(id, env) {
   const key = encodeURIComponent(env.YOUTUBE_API_KEY);
   const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${key}`)).json();
@@ -127,12 +114,7 @@ export default {
     const origin = req.headers.get('Origin');
     const cors = ORIGINS.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {};
     if (req.method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST' } });
-    const { pathname, search } = new URL(req.url);
-    if (/^\/discogs\/(database\/search|releases\/\d+)$/.test(pathname)) {
-      const res = await discogs(pathname.slice('/discogs'.length), search, env).catch(e => Response.json({ error: e.message }, { status: 502 }));
-      for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
-      return res;
-    }
+    const { pathname } = new URL(req.url);
     let m, out;
     try {
       if ((m = pathname.match(/^\/spotify\/playlist\/([A-Za-z0-9]{22})$/))) out = await playlist(m[1], env);

@@ -401,6 +401,8 @@ function toggleLang() {
 // ── STATE ─────────────────────────────────────────
 // Worker in api/ that holds the app's YouTube and Spotify keys
 const API_BASE = 'https://crate-digger-api.finals-app.workers.dev';
+// proxy/ on Vercel, for Discogs only
+const DISCOGS_PROXY = 'https://crate-digger-proxy.vercel.app/api/discogs';
 // Public app id; login uses PKCE, so the page needs no secret
 const SPOTIFY_CLIENT_ID = '28258b7a4ce343529330329044636322';
 let tracks = [];
@@ -516,7 +518,9 @@ async function discogsCall(path) {
   await waitIfPaused(path.split('?')[0]);
   if (_searchAborted) throw new Error('ABORTED');
 
-  const url  = API_BASE + '/discogs' + path; // the Worker adds the app's Discogs key
+  // Vercel proxy adds the app's key; Discogs blocks calls from the Cloudflare Worker
+  const [p, q = ''] = path.split('?');
+  const url  = `${DISCOGS_PROXY}?path=${encodeURIComponent(p)}&${q}`;
 
   dbLog('GET ' + path.split('?')[0], 'call');
   dbUrl(url);

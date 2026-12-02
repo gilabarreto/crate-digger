@@ -1,5 +1,5 @@
 # Proxy que guarda as chaves do app (Spotify secret, YouTube key) fora do navegador.
-# Secrets: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, YOUTUBE_API_KEY, DISCOGS_KEY, DISCOGS_SECRET (`wrangler secret bulk .dev.vars`).
+# Secrets: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, YOUTUBE_API_KEY (`wrangler secret bulk .dev.vars`).
 name = "crate-digger-api"
 main = "worker.js"
 compatibility_date = "2026-11-01"
