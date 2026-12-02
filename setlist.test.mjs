@@ -28,3 +28,14 @@ test('detects a setlist read in the wrong order against YouTube music', () => {
   assert.equal(setlistLooksSwapped(swapped, music), true);
   assert.equal(setlistLooksSwapped(swapped.map(x => ({ title: x.artist, artist: x.title })), music), false);
 });
+
+test('strips numbering before a timestamp and numbers with a colon', () => {
+  assert.deepEqual(parseSetlist('1.\t0:16 - No Bom Sentido - Robson Jorge & Lincoln Olivetti\n12. 1:02:30 - Dia D - Marcos Valle', false), [
+    { title: 'No Bom Sentido', artist: 'Robson Jorge & Lincoln Olivetti' },
+    { title: 'Dia D', artist: 'Marcos Valle' },
+  ]);
+  assert.deepEqual(parseSetlist('1: No Diggity - Blackstreet\n#2 Shine - Modea', false), [
+    { title: 'No Diggity', artist: 'Blackstreet' },
+    { title: 'Shine', artist: 'Modea' },
+  ]);
+});
