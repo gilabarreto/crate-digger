@@ -57,14 +57,21 @@ async function youtube(id, env) {
 
 // The "Music" section YouTube shows under the description (Content ID matches).
 // The Data API does not expose it, so this reads the watch page's own data.
-// ponytail: undocumented page format; returns [] whenever it changes or is blocked.
-async function youtubeMusic(id) {
+// Best effort: undocumented page format, and Google blocks a share of the calls
+// (about half in tests on 2026-12-01). Returns [] whenever it changes or is blocked.
+async function youtubeMusic(id, tries = 2) {
   try {
-    const r = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en' },
+    const r = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en&gl=US`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+        'Accept-Language': 'en',
+        Cookie: 'CONSENT=YES+1; SOCS=CAI', // skip the EU consent page
+      },
     });
-    const m = (await r.text()).match(/ytInitialData"?\]? = (\{.*?\});<\/script>/s);
-    if (!m) return [];
+    const html = await r.text();
+    const m = html.match(/ytInitialData"?\]? = (\{.*?\});<\/script>/s);
+    // Google answers part of the calls from Cloudflare IPs with its bot check (429 /sorry)
+    if (!m) { console.log('yt music: no data', r.status); return tries > 1 ? youtubeMusic(id, tries - 1) : []; }
     const out = [];
     for (const p of JSON.parse(m[1]).engagementPanels || []) {
       const items = p.engagementPanelSectionListRenderer?.content?.structuredDescriptionContentRenderer?.items || [];
@@ -78,7 +85,8 @@ async function youtubeMusic(id) {
       }
     }
     return out;
-  } catch {
+  } catch (e) {
+    console.log('yt music error', e.message);
     return [];
   }
 }

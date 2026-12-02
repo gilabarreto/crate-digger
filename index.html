@@ -1142,8 +1142,9 @@ async function loadYouTube(){
       if(l.length>best.list.length)best={src:t('comment by {a}',{a:c.author}),list:l};
     }
     // YouTube's own Music section; a list the uploader wrote wins when it is longer
-    if(d.music.length && d.music.length>=best.list.length)best={src:t('YouTube music section'),list:d.music};
-    if(!best.list.length||(best.list.length<3&&best.list!==d.music)){
+    const music=d.music||[];
+    if(music.length && music.length>=best.list.length)best={src:t('YouTube music section'),list:music};
+    if(!best.list.length||(best.list.length<3&&best.list!==music)){
       st.textContent=t('No list found in the description, comments or Music section. Paste the text into a .txt and import it.');
       toast(t('No setlist found in this video'),'error');
     }else{
