@@ -60,6 +60,14 @@ async function setlistOrder(pairs, env) {
   return [200, { artistFirst, titleFirst }];
 }
 
+// Playlist number shared by all users. GET reads the next one, POST takes it.
+// ponytail: KV is not atomic, two playlists created in the same second can share a number.
+async function playlistNumber(env, take) {
+  const n = parseInt((await env.PLAYLIST_COUNT.get('n')) || '0', 10) + 1;
+  if (take) await env.PLAYLIST_COUNT.put('n', String(n));
+  return [200, { n }];
+}
+
 async function youtube(id, env) {
   const key = encodeURIComponent(env.YOUTUBE_API_KEY);
   const v = await (await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${key}`)).json();
@@ -119,6 +127,7 @@ export default {
     try {
       if ((m = pathname.match(/^\/spotify\/playlist\/([A-Za-z0-9]{22})$/))) out = await playlist(m[1], env);
       else if ((m = pathname.match(/^\/youtube\/([A-Za-z0-9_-]{11})$/))) out = await youtube(m[1], env);
+      else if (pathname === '/playlist-number') out = await playlistNumber(env, req.method === 'POST');
       else if (pathname === '/setlist-order' && req.method === 'POST') out = await setlistOrder((await req.json()).pairs || [], env);
       else out = [404, { error: 'Not found' }];
     } catch (e) {

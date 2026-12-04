@@ -7,3 +7,8 @@ workers_dev = true
 
 [observability]
 enabled = true
+
+# Playlist number shared by all users ("Crate Digger #N")
+[[kv_namespaces]]
+binding = "PLAYLIST_COUNT"
+id = "634061ac5e734805943da12557dce749"

@@ -277,7 +277,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 
         <hr class="div">
         <div class="panel-title" data-t>▸ Create Spotify Playlist</div>
-        <input type="text" id="pl-name" placeholder="Playlist name" data-t-ph value="Crate Digger">
+        <input type="text" id="pl-name" placeholder="Playlist name" data-t-ph value="">
         <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
           <button class="btn-green" id="btn-export" onclick="exportToSpotify()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:0.4rem"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg><span data-t>Create playlist</span></button>
           <button class="btn-small" id="btn-export-cancel" onclick="_expCancel=true" style="display:none;color:var(--red);border-color:var(--red)">✕</button>
@@ -421,6 +421,7 @@ function init() {
   renderTracks();
   initDrop();
   handleSpotifyCallback();
+  suggestPlaylistName(false);
 }
 
 // ── TRACKS ────────────────────────────────────────
@@ -1224,13 +1225,25 @@ async function spFindTrack(tr,h){
   }
   return null;
 }
+// Suggest "Crate Digger #N", N counting the playlists every user has made
+async function suggestPlaylistName(take){
+  const el=document.getElementById('pl-name');
+  try{
+    const r=await fetch(`${API_BASE}/playlist-number`,{method:take?'POST':'GET'});
+    const {n}=await r.json();
+    const next=take?n+1:n;
+    if(!el.value.trim()||el.value===el.dataset.suggested){el.value=el.dataset.suggested=`Crate Digger #${next}`;}
+  }catch(e){if(!el.value.trim())el.value='Crate Digger';}
+}
 async function exportToSpotify(){
   const list=tracks.filter(x=>x.title.trim());
   if(!list.length){toast(t('Empty list'),'error');return;}
   const tok=(await getUserToken())||(await spLogin());
   if(!tok)return;
   const btn=document.getElementById('btn-export'), cb=document.getElementById('btn-export-cancel'), st=document.getElementById('exp-status');
-  const name=document.getElementById('pl-name').value.trim()||'Crate Digger';
+  const nameInput=document.getElementById('pl-name');
+  const name=nameInput.value.trim()||'Crate Digger';
+  const suggested=name===nameInput.dataset.suggested;
   btn.disabled=true;cb.style.display='';_expCancel=false;
   const h={'Authorization':'Bearer '+tok};
   const uris=[], missing=[];
@@ -1248,7 +1261,7 @@ async function exportToSpotify(){
     st.textContent=t('Creating playlist…');
     const cr=await spApi('https://api.spotify.com/v1/me/playlists',{method:'POST',
       headers:{...h,'Content-Type':'application/json'},
-      body:JSON.stringify({name,description:'Criada com Crate Digger',public:false})});
+      body:JSON.stringify({name,description:'Playlist made with the help of Crate Digger: https://gilabarreto.github.io/crate-digger/',public:false})});
     const pl=await cr.json();
     if(!cr.ok){
       if(cr.status===401){localStorage.removeItem('sp_user_token');localStorage.removeItem('sp_user_refresh');}
@@ -1264,6 +1277,7 @@ async function exportToSpotify(){
     st.innerHTML=`✓ ${t('{a}/{n} tracks',{a:uris.length,n:list.length})} · <a href="${esc(url)}" target="_blank" style="color:var(--gold)">${t('open playlist')}</a>`+
       (missing.length?`<br>${t('Not found ({n})',{n:missing.length})}:<br>`+missing.map(esc).join('<br>'):'');
     toast(t('✓ Playlist created ({n} tracks)',{n:uris.length}),'success');
+    if(suggested)suggestPlaylistName(true);
   }catch(e){st.textContent=e.message;toast(e.message,'error');dbLog('Playlist error: '+e.message,'error');}
   finally{btn.disabled=false;cb.style.display='none';}
 }
