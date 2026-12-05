@@ -35,12 +35,12 @@ h1 span { color: var(--gold); }
 /* LAYOUT */
 .app { max-width: 1380px; margin: 0 auto; padding: 1.5rem 2rem; position: relative; z-index: 1; }
 .grid { display: grid; grid-template-columns: 340px 1fr 300px; gap: 1.5rem; align-items: start; }
-@media(max-width:1100px) { .grid { grid-template-columns: 340px 1fr; } .debug-col { display: none; } }
+@media(max-width:1100px) { .grid { grid-template-columns: 340px 1fr; } }
 @media(max-width:720px)  { .grid { grid-template-columns: 1fr; } }
 
 /* DEBUG PANEL */
-.debug-col { position: sticky; top: 1.5rem; }
-.debug-panel { background: #080d08; border: 1px solid #162016; border-radius: 2px; overflow: hidden; display: flex; flex-direction: column; max-height: 88vh; }
+.center { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+.debug-panel { background: #080d08; border: 1px solid #162016; border-radius: 2px; overflow: hidden; display: flex; flex-direction: column; max-height: 40vh; }
 .debug-head { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.7rem; border-bottom: 1px solid #162016; flex-shrink: 0; }
 .debug-head-title { font-size: 0.6rem; color: #3a7a3a; text-transform: uppercase; letter-spacing: 0.12em; }
 .debug-actions { display: flex; gap: 0.4rem; }
@@ -217,7 +217,6 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 </style>
 </head>
 <body>
-
 <header>
   <div class="vinyl-bg"></div>
   <div class="header-content">
@@ -276,6 +275,45 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
         <button class="btn-add" onclick="addTrack();renderTracks()" data-t>+ Add</button>
 
         <hr class="div">
+        <button class="btn-search" id="btn-search" onclick="runSearch(false)" data-t>⌕ Search</button>
+        <button class="btn-covers" id="btn-covers" onclick="runSearch(true)" data-t>⊕ Include Covers and Partials</button>
+        <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
+          <button class="btn-small" id="btn-pause" onclick="setPaused(!_searchPaused)" style="display:none;flex:1">⏸ Pause</button>
+          <button class="btn-small" id="btn-abort" onclick="abortSearch()" style="display:none;color:var(--red);border-color:var(--red);flex:1" data-t>✕ Stop</button>
+        </div>
+        <div class="auth-status" style="justify-content:center;margin:0.6rem 0 0">
+          <span class="auth-pill"><span class="auth-dot" id="dc-dot"></span><span id="dc-status-text"></span></span>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="center">
+    <!-- ══ RESULTS ══ -->
+    <div class="panel">
+      <div class="panel-title" data-t>▸ Results</div>
+      <div id="results-content">
+        <div class="status-msg" data-t>◈ Add tracks and search</div>
+      </div>
+    </div>
+
+    <!-- ══ DEBUG ══ -->
+    <div class="debug-panel">
+      <div class="debug-head">
+        <span class="debug-head-title">▸ API Log</span>
+        <div class="debug-actions">
+          <button class="debug-btn" onclick="dbClear()">clear</button>
+          <button class="debug-btn" onclick="dbCopy()">copy</button>
+        </div>
+      </div>
+      <div class="debug-log" id="debug-log">
+        <div class="dl info">Waiting for a search…</div>
+      </div>
+    </div>
+    </div>
+
+    <!-- ══ SIDE ══ -->
+    <div class="panel">
         <div class="panel-title" data-t>▸ Create Spotify Playlist</div>
         <input type="text" id="pl-name" placeholder="Playlist name" data-t-ph value="">
         <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
@@ -303,39 +341,10 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
             <span class="weight-val" id="wv-partial">3</span>
           </div>
         </div>
-
-        <button class="btn-search" id="btn-search" onclick="runSearch(false)" data-t>⌕ Search</button>
-        <button class="btn-covers" id="btn-covers" onclick="runSearch(true)" data-t>⊕ Include Covers and Partials</button>
-        <div style="display:flex;gap:0.4rem;margin-top:0.4rem">
-          <button class="btn-small" id="btn-pause" onclick="setPaused(!_searchPaused)" style="display:none;flex:1">⏸ Pause</button>
-          <button class="btn-small" id="btn-abort" onclick="abortSearch()" style="display:none;color:var(--red);border-color:var(--red);flex:1" data-t>✕ Stop</button>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- ══ RESULTS ══ -->
-    <div class="panel">
-      <div class="panel-title" data-t>▸ Results</div>
-      <div id="results-content">
-        <div class="status-msg" data-t>◈ Add tracks and search</div>
-      </div>
-    </div>
-
-    <!-- ══ DEBUG ══ -->
-    <div class="debug-col">
-      <div class="debug-panel">
-        <div class="debug-head">
-          <span class="debug-head-title">▸ API Log</span>
-          <div class="debug-actions">
-            <button class="debug-btn" onclick="dbClear()">clear</button>
-            <button class="debug-btn" onclick="dbCopy()">copy</button>
-          </div>
-        </div>
-        <div class="debug-log" id="debug-log">
-          <div class="dl info">Waiting for a search…</div>
-        </div>
-      </div>
+        <hr class="div">
+        <div class="panel-title" data-t>▸ Discogs Key</div>
+        <input type="password" id="dc-token" autocomplete="off" placeholder="Personal access token (optional)" data-t-ph oninput="saveDiscogsToken(this.value)">
+        <div class="api-note" data-t>Searches run on your own Discogs limit<br>instead of the one shared by everyone.<br>Create a token at<br><a href="https://www.discogs.com/settings/developers" target="_blank">discogs.com/settings/developers</a><br>Generate new token. It stays in this browser.</div>
     </div>
 
   </div>
@@ -378,7 +387,7 @@ function dbCopy() {
 // ── I18N ──────────────────────────────────────────
 // English in the code; Portuguese for pt-* browsers or the EN/PT toggle.
 // Static text carries data-t (its English innerHTML is the key); the debug log stays in English.
-const PT = {"Top Albums for Your Playlist": "Os melhores álbuns para sua playlist", "▸ Import from Spotify": "▸ Importar do Spotify", "▸ Import from YouTube": "▸ Importar do YouTube", "▸ Import File": "▸ Importar Arquivo", "▸ Track List": "▸ Lista de Músicas", "▸ Create Spotify Playlist": "▸ Criar Playlist no Spotify", "▸ Weights": "▸ Pesos", "▸ Results": "▸ Resultados", "Playlist Link": "Link da Playlist", "Reads the song list from the video description, comments or YouTube’s Music section.": "Lê a lista de músicas da descrição, dos comentários ou da seção Música do YouTube.", "Drop here · .txt · .docx · .xlsx · .csv": "Arraste aqui · .txt · .docx · .xlsx · .csv", "+ Add": "+ Adicionar", "Playlist name": "Nome da playlist", "Opens the Spotify login in a window; the playlist is created in your account.": "Abre o login do Spotify numa janela; a playlist é criada na sua conta.", "Exact": "Exata", "Partial": "Parcial", "⌕ Search": "⌕ Buscar", "⊕ Include Covers and Partials": "⊕ Incluir Covers e Parciais", "✕ Stop": "✕ Parar", "◈ Add tracks and search": "◈ Insira músicas e clique em buscar", "before batch {n}": "antes do lote {n}", "before release batch {n}": "antes do lote {n} de releases", "start of step 2": "início do Passo 2", "YouTube music section": "seção Música do YouTube", "Log copied!": "Log copiado!", "⏱ Waiting {s}s — {label}": "⏱ Aguardando {s}s — {label}", "1 track": "1 música", "{n} tracks": "{n} músicas", "Title": "Título", "Artist": "Artista", "▶ Resume": "▶ Continuar", "⏸ Pause": "⏸ Pausar", "⏸ Paused — {label}": "⏸ Pausado — {label}", "Rate limit — waiting {s}s…": "Rate limit — aguardando {s}s…", "Add at least one track": "Adicione ao menos uma música", "Starting…": "Iniciando…", "No candidates found.": "Nenhum candidato encontrado.", "Grouping results…": "Agrupando resultados…", "Error": "Erro", "Search stopped.": "Busca interrompida.", "Click Search to start over.": "Clique em Buscar para recomeçar.", "No album found with the tracks in the list.": "Nenhum álbum encontrado com as músicas da lista.", "Try \"Include Covers and Partials\" or check the titles.": "Tente clicar em \"Incluir Covers e Parciais\" ou verifique os títulos.", "{a} album(s) · {n} track(s) in the list": "{a} álbum(ns) · {n} música(s) na lista", "{n} other pressing(s) / edition(s)": "{n} outra(s) prensagem(ns) / edição(ões)", "View on Discogs ↗": "Ver no Discogs ↗", "{u}/{n} tracks ({p}%)": "{u}/{n} músicas ({p}%)", "Tracks found": "Músicas encontradas", "Unsupported format": "Formato não suportado", "Could not read the .docx": "Erro ao ler o .docx", "Empty spreadsheet": "Planilha vazia", "No tracks in the spreadsheet": "Nenhuma faixa na planilha", "Spreadsheet error": "Erro na planilha", "No tracks in the file": "Nenhuma faixa no arquivo", "{n} track(s) from \"{src}\".\nREPLACE the list? (Cancel = add to it)": "{n} faixa(s) de \"{src}\".\nSUBSTITUIR a lista? (Cancelar = adicionar)", "✓ {n} track(s) imported from \"{src}\"": "✓ {n} faixa(s) importadas de \"{src}\"", "Invalid YouTube link": "Link do YouTube inválido", "Reading description and comments…": "Lendo descrição e comentários…", "description": "descrição", "comment by {a}": "comentário de {a}", "No list found in the description, comments or Music section. Paste the text into a .txt and import it.": "Nenhuma lista encontrada (descrição, comentários ou seção Música). Cole o texto num .txt e importe.", "No setlist found in this video": "Nenhum setlist encontrado nesse vídeo", "Source: {src} — {n} tracks": "Fonte: {src} — {n} faixas", "Spotify login only works on the website, not from the file": "Login do Spotify só funciona pelo site, não abrindo o arquivo", "Allow pop-ups to log in to Spotify": "Permita pop-ups para entrar no Spotify", "Spotify login failed": "Login Spotify falhou", "Spotify: rate limit (429) persists": "Spotify: limite de requisições (429) persistente", "Spotify session expired — click again": "Sessão Spotify expirada — clique novamente", "Empty list": "Lista vazia", "Cancelled": "Cancelado", "Searching {i}/{n}: {title}": "Buscando {i}/{n}: {title}", "No tracks found on Spotify": "Nenhuma faixa encontrada no Spotify", "Creating playlist…": "Criando playlist…", "Create playlist": "Criar playlist", "(Is your account registered in the app?)": "(sua conta está cadastrada no app?)", "Adding tracks {a}/{n}…": "Adicionando faixas {a}/{n}…", "Add tracks": "Adicionar faixas", "{a}/{n} tracks": "{a}/{n} faixas", "open playlist": "abrir playlist", "Not found ({n})": "Não encontradas ({n})", "✓ Playlist created ({n} tracks)": "✓ Playlist criada ({n} faixas)", "Invalid link": "Link inválido", "Paste the playlist link": "Cole o link da playlist", "Empty playlist": "Playlist vazia", "by {o}": "por {o}", "Playlist not found (private or made by Spotify)": "Playlist não encontrada (privada ou do próprio Spotify)", "Video not found": "Vídeo não encontrado"};
+const PT = {"Top Albums for Your Playlist": "Os melhores álbuns para sua playlist", "▸ Import from Spotify": "▸ Importar do Spotify", "▸ Import from YouTube": "▸ Importar do YouTube", "▸ Import File": "▸ Importar Arquivo", "▸ Track List": "▸ Lista de Músicas", "▸ Create Spotify Playlist": "▸ Criar Playlist no Spotify", "▸ Weights": "▸ Pesos", "▸ Results": "▸ Resultados", "Playlist Link": "Link da Playlist", "Reads the song list from the video description, comments or YouTube’s Music section.": "Lê a lista de músicas da descrição, dos comentários ou da seção Música do YouTube.", "Drop here · .txt · .docx · .xlsx · .csv": "Arraste aqui · .txt · .docx · .xlsx · .csv", "+ Add": "+ Adicionar", "Playlist name": "Nome da playlist", "Opens the Spotify login in a window; the playlist is created in your account.": "Abre o login do Spotify numa janela; a playlist é criada na sua conta.", "Exact": "Exata", "Partial": "Parcial", "⌕ Search": "⌕ Buscar", "⊕ Include Covers and Partials": "⊕ Incluir Covers e Parciais", "✕ Stop": "✕ Parar", "◈ Add tracks and search": "◈ Insira músicas e clique em buscar", "before batch {n}": "antes do lote {n}", "before release batch {n}": "antes do lote {n} de releases", "start of step 2": "início do Passo 2", "YouTube music section": "seção Música do YouTube", "Log copied!": "Log copiado!", "⏱ Waiting {s}s — {label}": "⏱ Aguardando {s}s — {label}", "1 track": "1 música", "{n} tracks": "{n} músicas", "Title": "Título", "Artist": "Artista", "▶ Resume": "▶ Continuar", "⏸ Pause": "⏸ Pausar", "⏸ Paused — {label}": "⏸ Pausado — {label}", "Rate limit — waiting {s}s…": "Rate limit — aguardando {s}s…", "Add at least one track": "Adicione ao menos uma música", "Starting…": "Iniciando…", "No candidates found.": "Nenhum candidato encontrado.", "Grouping results…": "Agrupando resultados…", "Error": "Erro", "Search stopped.": "Busca interrompida.", "Click Search to start over.": "Clique em Buscar para recomeçar.", "No album found with the tracks in the list.": "Nenhum álbum encontrado com as músicas da lista.", "Try \"Include Covers and Partials\" or check the titles.": "Tente clicar em \"Incluir Covers e Parciais\" ou verifique os títulos.", "{a} album(s) · {n} track(s) in the list": "{a} álbum(ns) · {n} música(s) na lista", "{n} other pressing(s) / edition(s)": "{n} outra(s) prensagem(ns) / edição(ões)", "View on Discogs ↗": "Ver no Discogs ↗", "{u}/{n} tracks ({p}%)": "{u}/{n} músicas ({p}%)", "Tracks found": "Músicas encontradas", "Unsupported format": "Formato não suportado", "Could not read the .docx": "Erro ao ler o .docx", "Empty spreadsheet": "Planilha vazia", "No tracks in the spreadsheet": "Nenhuma faixa na planilha", "Spreadsheet error": "Erro na planilha", "No tracks in the file": "Nenhuma faixa no arquivo", "{n} track(s) from \"{src}\".\nREPLACE the list? (Cancel = add to it)": "{n} faixa(s) de \"{src}\".\nSUBSTITUIR a lista? (Cancelar = adicionar)", "✓ {n} track(s) imported from \"{src}\"": "✓ {n} faixa(s) importadas de \"{src}\"", "Invalid YouTube link": "Link do YouTube inválido", "Reading description and comments…": "Lendo descrição e comentários…", "description": "descrição", "comment by {a}": "comentário de {a}", "No list found in the description, comments or Music section. Paste the text into a .txt and import it.": "Nenhuma lista encontrada (descrição, comentários ou seção Música). Cole o texto num .txt e importe.", "No setlist found in this video": "Nenhum setlist encontrado nesse vídeo", "Source: {src} — {n} tracks": "Fonte: {src} — {n} faixas", "Spotify login only works on the website, not from the file": "Login do Spotify só funciona pelo site, não abrindo o arquivo", "Allow pop-ups to log in to Spotify": "Permita pop-ups para entrar no Spotify", "Spotify login failed": "Login Spotify falhou", "Spotify: rate limit (429) persists": "Spotify: limite de requisições (429) persistente", "Spotify session expired — click again": "Sessão Spotify expirada — clique novamente", "Empty list": "Lista vazia", "Cancelled": "Cancelado", "Searching {i}/{n}: {title}": "Buscando {i}/{n}: {title}", "No tracks found on Spotify": "Nenhuma faixa encontrada no Spotify", "Creating playlist…": "Criando playlist…", "Create playlist": "Criar playlist", "(Is your account registered in the app?)": "(sua conta está cadastrada no app?)", "Adding tracks {a}/{n}…": "Adicionando faixas {a}/{n}…", "Add tracks": "Adicionar faixas", "{a}/{n} tracks": "{a}/{n} faixas", "open playlist": "abrir playlist", "Not found ({n})": "Não encontradas ({n})", "✓ Playlist created ({n} tracks)": "✓ Playlist criada ({n} faixas)", "Invalid link": "Link inválido", "Paste the playlist link": "Cole o link da playlist", "Empty playlist": "Playlist vazia", "by {o}": "por {o}", "Playlist not found (private or made by Spotify)": "Playlist não encontrada (privada ou do próprio Spotify)", "Video not found": "Vídeo não encontrado", "Personal access token (optional)": "Token de acesso pessoal (opcional)", "▸ Discogs Key": "▸ Chave do Discogs", "Searches run on your own Discogs limit<br>instead of the one shared by everyone.<br>Create a token at<br><a href=\"https://www.discogs.com/settings/developers\" target=\"_blank\">discogs.com/settings/developers</a><br>Generate new token. It stays in this browser.": "A busca usa o seu limite do Discogs<br>em vez do limite dividido com todo mundo.<br>Crie um token em<br><a href=\"https://www.discogs.com/settings/developers\" target=\"_blank\">discogs.com/settings/developers</a><br>Generate new token. Fica só neste navegador.", "Discogs: token saved ✓": "Discogs: token salvo ✓", "Discogs: no token (optional)": "Discogs: sem token (opcional)"};
 const LANG = localStorage.getItem('lang') || (navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en');
 function t(s, vars = {}) {
   let r = (LANG === 'pt' && PT[s]) || s;
@@ -418,6 +427,9 @@ function init() {
     addTrack('People Are Strange','Echo & The Bunnymen');
     addTrack('Good Times','INXS');
   }
+  const dcTok = localStorage.getItem('discogs_token') || '';
+  document.getElementById('dc-token').value = dcTok;
+  saveDiscogsToken(dcTok);
   renderTracks();
   initDrop();
   handleSpotifyCallback();
@@ -497,6 +509,11 @@ let _searchAborted = false;
 let _errorCount    = 0;
 const MAX_ERRORS   = 5;       // abort after this many consecutive errors
 const callDelay = () => 1200;
+function saveDiscogsToken(v) {
+  v = v.trim(); v ? localStorage.setItem('discogs_token', v) : localStorage.removeItem('discogs_token');
+  document.getElementById('dc-dot').className = 'auth-dot' + (v ? ' ok' : '');
+  document.getElementById('dc-status-text').textContent = v ? t('Discogs: token saved ✓') : t('Discogs: no token (optional)');
+}
 const BATCH_SIZE_S1 = 10;     // tracks per batch in step 1
 const BATCH_SIZE_S2 = 8;      // releases per batch in step 2
 const BATCH_PAUSE_S = 15;     // seconds to pause between batches
@@ -520,16 +537,19 @@ async function discogsCall(path) {
   if (_searchAborted) throw new Error('ABORTED');
 
   // Vercel proxy adds the app's key; Discogs blocks calls from the Cloudflare Worker
+  // With the user's own token the call goes straight to Discogs, on their own limit
   const [p, q = ''] = path.split('?');
-  const url  = `${DISCOGS_PROXY}?path=${encodeURIComponent(p)}&${q}`;
+  const token = localStorage.getItem('discogs_token');
+  const url  = token ? 'https://api.discogs.com' + path : `${DISCOGS_PROXY}?path=${encodeURIComponent(p)}&${q}`;
+  const opts = token ? { headers: { Authorization: `Discogs token=${token}` } } : {};
 
-  dbLog('GET ' + path.split('?')[0], 'call');
+  dbLog('GET ' + p, 'call');
   dbUrl(url);
 
   let attempts = 0;
   while (attempts < 3) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, opts);
 
       if (res.status === 429) {
         // Hard rate limit — wait 30s with countdown
@@ -550,7 +570,8 @@ async function discogsCall(path) {
       }
 
       if (!res.ok) {
-        dbLog(`✗ HTTP ${res.status} — ${path.split('?')[0]}`, 'error');
+        dbLog(`✗ HTTP ${res.status} — ${p}`, 'error');
+        if (res.status === 401 && token) dbLog('✗ Discogs rejected your token — check it or clear the field', 'error');
         throw new Error('HTTP ' + res.status);
       }
 
