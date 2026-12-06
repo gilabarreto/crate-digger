@@ -41,6 +41,7 @@ h1 span { color: var(--gold); }
 /* DEBUG PANEL */
 .center { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
 .debug-panel { background: #080d08; border: 1px solid #162016; border-radius: 2px; overflow: hidden; display: flex; flex-direction: column; max-height: 40vh; }
+.debug-panel[hidden] { display: none; }
 .debug-head { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.7rem; border-bottom: 1px solid #162016; flex-shrink: 0; }
 .debug-head-title { font-size: 0.6rem; color: #3a7a3a; text-transform: uppercase; letter-spacing: 0.12em; }
 .debug-actions { display: flex; gap: 0.4rem; }
@@ -298,7 +299,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
     </div>
 
     <!-- ══ DEBUG ══ -->
-    <div class="debug-panel">
+    <div class="debug-panel" id="debug-panel" hidden>
       <div class="debug-head">
         <span class="debug-head-title">▸ API Log</span>
         <div class="debug-actions">
@@ -354,6 +355,8 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 'use strict';
 
 // ── DEBUG LOG ─────────────────────────────────────
+// API Log is a dev tool: shown locally, or anywhere with ?debug in the URL
+if (['127.0.0.1', 'localhost', ''].includes(location.hostname) || new URLSearchParams(location.search).has('debug')) document.getElementById('debug-panel').hidden = false;
 function dbLog(msg, type='info') {
   const el = document.getElementById('debug-log');
   if (!el) return;
